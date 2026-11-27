@@ -1025,6 +1025,23 @@ describe('Relations', function () {
                         result.should.matchIds([4, 6]);
                     });
             });
+
+            it('null among the values', function () {
+                // The animal and #internal tags have no description, and the cgi tag's is Rendered
+                const mongoJSON = {
+                    'tags.description': {
+                        $in: [null, 'Rendered']
+                    }
+                };
+
+                const query = makeQuery(mongoJSON);
+
+                return query
+                    .select()
+                    .then((result) => {
+                        result.should.matchIds([2, 3, 4, 6, 8]);
+                    });
+            });
         });
 
         describe('NOT IN $nin', function () {
@@ -1100,6 +1117,43 @@ describe('Relations', function () {
                     .then((result) => {
                         result.should.be.an.Array().with.lengthOf(3);
                         result.should.matchIds([3, 7, 8]);
+                    });
+            });
+
+            it('null among the values', function () {
+                // Post 7 has no tags, and posts 1 and 5 have only the classic tag, whose description is Timeless
+                const mongoJSON = {
+                    'tags.description': {
+                        $nin: [null, 'Rendered']
+                    }
+                };
+
+                const query = makeQuery(mongoJSON);
+
+                return query
+                    .select()
+                    .then((result) => {
+                        result.should.matchIds([1, 5, 7]);
+                    });
+            });
+        });
+
+        // All the conditions of an $elemMatch apply to one tag, so its comparisons aren't
+        // turned into their opposite the way a negation on its own is
+        describe('$elemMatch with null among the values', function () {
+            it('a public tag with no description or the description Rendered', function () {
+                return makeQuery({tags: {$elemMatch: {visibility: 'public', description: {$in: [null, 'Rendered']}}}})
+                    .select()
+                    .then((result) => {
+                        result.should.matchIds([2, 3, 4, 6]);
+                    });
+            });
+
+            it('a public tag with a description other than Rendered', function () {
+                return makeQuery({tags: {$elemMatch: {visibility: 'public', description: {$nin: [null, 'Rendered']}}}})
+                    .select()
+                    .then((result) => {
+                        result.should.matchIds([1, 4, 5, 6]);
                     });
             });
         });
@@ -1500,8 +1554,9 @@ describe('Relations', function () {
                 return query
                     .select()
                     .then((result) => {
-                        result.should.be.an.Array().with.lengthOf(6);
-                        result.should.matchIds([1, 2, 3, 6, 7, 8]);
+                        // Post 5's like_count is 42 and its meta_description is NULL
+                        result.should.be.an.Array().with.lengthOf(7);
+                        result.should.matchIds([1, 2, 3, 5, 6, 7, 8]);
                     });
             });
 
@@ -1622,6 +1677,23 @@ describe('Relations', function () {
                         result.should.matchIds([1]);
                     });
             });
+
+            it('null among the values', function () {
+                // Posts 2, 3, 6, 7 and 8 have no posts_meta row
+                const mongoJSON = {
+                    'posts_meta.meta_title': {
+                        $in: [null, 'Meta of Circle of Life']
+                    }
+                };
+
+                const query = makeQuery(mongoJSON);
+
+                return query
+                    .select()
+                    .then((result) => {
+                        result.should.matchIds([2, 3, 4, 6, 7, 8]);
+                    });
+            });
         });
 
         describe('NOT IN $nin', function () {
@@ -1680,6 +1752,22 @@ describe('Relations', function () {
                     .then((result) => {
                         result.should.be.an.Array().with.lengthOf(2);
                         result.should.matchIds([1, 2]);
+                    });
+            });
+
+            it('null among the values', function () {
+                const mongoJSON = {
+                    'posts_meta.meta_title': {
+                        $nin: [null, 'Meta of Circle of Life']
+                    }
+                };
+
+                const query = makeQuery(mongoJSON);
+
+                return query
+                    .select()
+                    .then((result) => {
+                        result.should.matchIds([1, 5]);
                     });
             });
         });

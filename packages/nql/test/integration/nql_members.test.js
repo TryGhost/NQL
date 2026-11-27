@@ -11,6 +11,7 @@ const knex = utils.db.client;
 //  4: free, never seen, weekly and daily newsletters
 //  5: comped, seen 2026-11-20, label vip, tier silver, daily newsletter, canceled subscription, company Ghost
 //  6: paid, seen 2025-01-01, labels vip and beta, tier gold, no newsletter, active subscription, company with no value
+// Tier gold's description is "Top tier", and tier silver has none.
 const options = {
     relations: {
         labels: {
@@ -121,6 +122,72 @@ describe('Negated groups on members', function () {
     it('leaves out two groups that each negate the same key', async function () {
         // No column these groups test holds a NULL. Each group is the members with that label
         (await memberIds('-(label:-vip)+-(label:-beta)')).should.eql([6]);
+    });
+});
+
+// The members of ./members/fixtures/base.json as objects to match in memory: a many-to-many
+// relation is a list of the related rows, and the custom field value is an object, or null for a
+// member who has none
+const fixtures = require('./members/fixtures/base.json');
+const related = (joinRows, foreignKey, rows, memberId) => joinRows
+    .filter(join => join.member_id === memberId)
+    .map(join => rows.find(row => row.id === join[foreignKey]));
+const memberObjects = fixtures.members.map(member => Object.assign({}, member, {
+    labels: related(fixtures.members_labels, 'label_id', fixtures.labels, member.id),
+    products: related(fixtures.members_products, 'product_id', fixtures.products, member.id),
+    metafields: fixtures.members_metafield_values.find(value => value.member_id === member.id) || null
+}));
+
+const memoryIds = (filter) => {
+    const query = nql(filter, options);
+    return memberObjects.filter(member => query.queryJSON(member)).map(member => member.id);
+};
+
+// Each filter lists null among the values of a key, or leaves out null and another value of the
+// same key, which nql combines into such a list. It selects the same members from the database as
+// it matches in memory.
+describe('Null among the values of a key', function () {
+    before(utils.db.setup('members'));
+    after(utils.db.teardown('members'));
+
+    async function selects(filter, ids) {
+        (await memberIds(filter)).should.eql(ids, `from the database: ${filter}`);
+        memoryIds(filter).should.eql(ids, `in memory: ${filter}`);
+    }
+
+    it('selects the members never seen or seen at one time', async function () {
+        await selects('last_seen_at:[null,\'2026-11-01 10:00:00\']', [1, 2, 4]);
+    });
+
+    it('selects the members seen at another time', async function () {
+        await selects('last_seen_at:-[null,\'2026-11-01 10:00:00\']', [3, 5, 6]);
+        await selects('last_seen_at:-null+last_seen_at:-\'2026-11-01 10:00:00\'', [3, 5, 6]);
+    });
+
+    it('selects the members with no custom field value or one value', async function () {
+        await selects('metafields.value_text:[null,Acme]', [2, 3, 4, 6]);
+    });
+
+    it('selects the members with a custom field value other than one', async function () {
+        await selects('metafields.value_text:-[null,Acme]', [1, 5]);
+        await selects('metafields.value_text:-null+metafields.value_text:-Acme', [1, 5]);
+    });
+
+    it('selects the members with a tier that has no description or one description', async function () {
+        await selects('products.description:[null,\'Top tier\']', [1, 2, 5, 6]);
+    });
+
+    it('selects the members with no tier that has no description or that description', async function () {
+        // Members 3 and 4 have no tier
+        await selects('products.description:-[null,\'Top tier\']', [3, 4]);
+    });
+
+    it('selects the members with no label that is null or beta', async function () {
+        await selects('label:-null+label:-beta', [1, 2, 3, 4, 5]);
+    });
+
+    it('applies inside an OR', async function () {
+        await selects('status:free,last_seen_at:-[null,\'2026-11-01 10:00:00\']', [3, 4, 5, 6]);
     });
 });
 

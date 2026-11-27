@@ -34,6 +34,7 @@ module.exports.up = function (knex) {
         .then(() => knex.schema.createTable('products', (table) => {
             table.increments('id').primary();
             table.string('slug', 191);
+            table.string('description', 191).nullable();
         }))
         .then(() => knex.schema.createTable('members_products', (table) => {
             table.increments('id').primary();

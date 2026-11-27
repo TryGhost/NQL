@@ -96,6 +96,7 @@
             "name": "Classic",
             "slug": "classic",
             "visibility": "public",
+            "description": "Timeless",
             "created_at": "2015-01-01"
         },
         {
@@ -103,6 +104,7 @@
             "name": "Animal",
             "slug": "animal",
             "visibility": "public",
+            "description": null,
             "created_at": "2015-01-02"
         },
         {
@@ -110,6 +112,7 @@
             "name": "CGI",
             "slug": "cgi",
             "visibility": "public",
+            "description": "Rendered",
             "created_at": "2015-06-21"
         },
         {
@@ -117,6 +120,7 @@
             "name": "#internal",
             "slug": "hash-internal",
             "visibility": "internal",
+            "description": null,
             "created_at": "2015-06-22"
         }
     ],

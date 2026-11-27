@@ -19,8 +19,8 @@
         {"member_id": 6, "label_id": 2}
     ],
     "products": [
-        {"id": 1, "slug": "gold"},
-        {"id": 2, "slug": "silver"}
+        {"id": 1, "slug": "gold", "description": "Top tier"},
+        {"id": 2, "slug": "silver", "description": null}
     ],
     "members_products": [
         {"member_id": 1, "product_id": 1},

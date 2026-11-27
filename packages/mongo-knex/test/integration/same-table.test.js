@@ -86,6 +86,97 @@ describe('Same Table', function () {
         });
     });
 
+    // Every post's image is NULL except post 2's
+    describe('IN $in / NOT IN $nin with null among the values', function () {
+        it('image is null or other.jpg', function () {
+            const query = makeQuery({image: {$in: [null, 'other.jpg']}});
+
+            return query
+                .then((result) => {
+                    result.should.matchIds([1, 3, 4, 5, 6, 7, 8]);
+                });
+        });
+
+        it('image is neither null nor other.jpg', function () {
+            const query = makeQuery({image: {$nin: [null, 'other.jpg']}});
+
+            return query
+                .then((result) => {
+                    result.should.matchIds([2]);
+                });
+        });
+
+        it('image is not null, as the only value', function () {
+            const query = makeQuery({image: {$nin: [null]}});
+
+            return query
+                .then((result) => {
+                    result.should.matchIds([2]);
+                });
+        });
+
+        it('featured is true and image is null or myimage.jpg', function () {
+            const query = makeQuery({
+                $and: [
+                    {featured: true},
+                    {image: {$in: [null, 'myimage.jpg']}}
+                ]
+            });
+
+            return query
+                .then((result) => {
+                    result.should.matchIds([3, 4, 5, 6, 7, 8]);
+                });
+        });
+
+        it('none of image is null or other.jpg', function () {
+            const query = makeQuery({$nor: [{image: {$in: [null, 'other.jpg']}}]});
+
+            return query
+                .then((result) => {
+                    result.should.matchIds([2]);
+                });
+        });
+
+        // Post 1 was published on 2015-01-01 and post 2 has no published_at
+        it('published_at is neither null nor 2015-01-01', function () {
+            const query = makeQuery({published_at: {$nin: [null, '2015-01-01']}});
+
+            return query
+                .then((result) => {
+                    result.should.matchIds([3, 4, 5, 6, 7, 8]);
+                });
+        });
+
+        it('featured is true, or image is neither null nor other.jpg', function () {
+            const query = makeQuery({
+                $or: [
+                    {featured: true},
+                    {image: {$nin: [null, 'other.jpg']}}
+                ]
+            });
+
+            return query
+                .then((result) => {
+                    result.should.matchIds([2, 3, 4, 5, 6, 7, 8]);
+                });
+        });
+
+        it('title is Circle of Life, or published_at is null or 2015-01-01', function () {
+            const query = makeQuery({
+                $or: [
+                    {title: 'Circle of Life'},
+                    {published_at: {$in: [null, '2015-01-01']}}
+                ]
+            });
+
+            return query
+                .then((result) => {
+                    result.should.matchIds([1, 2, 4]);
+                });
+        });
+    });
+
     describe('COMPARISONS $gt / $gte / $lt / $lte', function () {
         it('published_at is > 2015-06-04', function () {
             const mongoJSON = {published_at: {
