@@ -38,6 +38,16 @@ const makeQuery = (mongoJSON) => {
                 joinTo: 'comment_id',
                 joinToForeign: 'comment_provider_id'
             },
+            // A second relation through posts_tags, after tags, so a condition on posts_tags
+            // with no relation beside it is built through tags
+            topics: {
+                tableName: 'tags',
+                tableNameAs: 'topics',
+                type: 'manyToMany',
+                joinTable: 'posts_tags',
+                joinFrom: 'post_id',
+                joinTo: 'tag_id'
+            },
             tag_count: {
                 type: 'aggregate',
                 aggregate: {fn: 'count', column: 'posts_tags.tag_id'},
@@ -1794,6 +1804,235 @@ describe('Relations', function () {
 
             it('keeps the posts the relation is unknown for', function () {
                 return matchIds({$nor: [{'tags.slug': 'cgi'}]}, [1, 2, 4, 5, 6, 7, 8]);
+            });
+        });
+    });
+
+    // A condition on a joining table's column restricts the subquery of a condition beside it
+    // on a relation that reads that table. With no such condition beside it, it is a condition
+    // on its own relation, the first in the config whose joining table it is.
+    // Tags by position: 1, 3 and 5 have one tag first (classic, cgi, classic), 2 has animal
+    // first, 4 and 6 have classic first and animal (id 2) second, 7 has no tags, and 8 has
+    // #internal (id 4) second and no tag first. Authors: 4 has sam first and pat second, 8 has
+    // sam first and leslie second, every other post has one author. Comments: 1 has external_1
+    // and 2 has external_2.
+    describe('A condition on a joining table\'s column', function () {
+        const matchIds = (mongoJSON, ids) => makeQuery(mongoJSON)
+            .select()
+            .then(result => result.should.matchIds(ids));
+
+        describe('on its own', function () {
+            it('matches the posts with such a join row', function () {
+                return matchIds({'posts_tags.sort_order': 1}, [4, 6, 8]);
+            });
+
+            it('beside a column', function () {
+                return matchIds({$and: [{featured: true}, {'posts_tags.sort_order': 1}]}, [4, 6, 8]);
+            });
+
+            it('negated, matches the posts with no such join row, as a negated condition on a relation does', function () {
+                return matchIds({$and: [{featured: true}, {'posts_tags.sort_order': {$ne: 0}}]}, [7, 8]);
+            });
+
+            it('with $in', function () {
+                return matchIds({'posts_tags.sort_order': {$in: [1]}}, [4, 6, 8]);
+            });
+
+            it('with $nin, matches the posts with no such join row', function () {
+                return matchIds({'posts_tags.sort_order': {$nin: [0]}}, [7, 8]);
+            });
+
+            it('not null, matches the posts with no join row that has a value, as a relation\'s column does', function () {
+                return matchIds({'posts_tags.sort_order': {$ne: null}}, [7]);
+            });
+
+            it('binds a string value, rather than reading it as a column', function () {
+                return Promise.all([
+                    matchIds({'posts_comments.comment_id': 'comment_id'}, []),
+                    matchIds({'posts_comments.comment_id': 'external_2'}, [2])
+                ]);
+            });
+
+            it('with a regex', function () {
+                return matchIds({'posts_comments.comment_id': {$regex: /_2$/}}, [2]);
+            });
+
+            it('beside another condition on the same joining table, both hold on the same join row', function () {
+                // Posts 4 and 6 have a tag first and animal second
+                return matchIds({$and: [{'posts_tags.sort_order': 0}, {'posts_tags.tag_id': 2}]}, [2]);
+            });
+
+            it('negated, beside a positive condition on the same joining table, is a subquery of its own', function () {
+                // Posts 4 and 6 have animal at a position other than first, but they have a tag first
+                return matchIds({$and: [{'posts_tags.sort_order': {$ne: 0}}, {'posts_tags.tag_id': {$in: [2, 4]}}]}, [8]);
+            });
+        });
+
+        describe('beside a condition on a relation', function () {
+            it('that is in a group, is a condition of its own', function () {
+                return matchIds({$and: [{$and: [{'tags.slug': 'classic'}, {featured: true}]}, {'posts_tags.sort_order': 1}]}, [4, 6]);
+            });
+
+            it('on a many-to-many relation with another joining table, is a condition of its own', function () {
+                return matchIds({$and: [{'authors.slug': 'sam'}, {'posts_tags.sort_order': 1}]}, [4, 8]);
+            });
+
+            it('on a one-to-one relation, is a condition of its own', function () {
+                return matchIds({$and: [{'posts_meta.like_count': 42}, {'posts_tags.sort_order': 1}]}, [4]);
+            });
+
+            it('on an aggregate of another table, is a condition of its own', function () {
+                return matchIds({$and: [{author_count: {$gt: 0}}, {'posts_tags.sort_order': 1}]}, [4, 6, 8]);
+            });
+
+            it('on an aggregate that names its table by an alias, is a condition of its own', function () {
+                // The aggregate's subquery reads posts_tags as pt, so it has no posts_tags to restrict
+                return matchIds({$and: [{aliased_public_tag_count: {$gt: 0}}, {'posts_tags.sort_order': 1}]}, [4, 6]);
+            });
+
+            describe('on an aggregate that joins the joining table', function () {
+                // Each counts a post's authors over the post's tags
+                const relations = {
+                    tags: {
+                        tableName: 'tags',
+                        type: 'manyToMany',
+                        joinTable: 'posts_tags',
+                        joinFrom: 'post_id',
+                        joinTo: 'tag_id'
+                    },
+                    tagged_author_count: {
+                        type: 'aggregate',
+                        aggregate: {fn: 'countDistinct', column: 'posts_authors.author_id'},
+                        tableName: 'posts_authors',
+                        joinFrom: 'post_id',
+                        joins: [{tableName: 'posts_tags', from: 'post_id', to: 'post_id'}]
+                    },
+                    aliased_tagged_author_count: {
+                        type: 'aggregate',
+                        aggregate: {fn: 'countDistinct', column: 'pa.author_id'},
+                        tableName: 'posts_authors',
+                        tableNameAs: 'pa',
+                        joinFrom: 'post_id',
+                        joins: [{tableName: 'posts_tags', tableNameAs: 'pt', from: 'post_id', to: 'post_id'}]
+                    }
+                };
+
+                const matchAggregateIds = (mongoJSON, ids) => convertor(knex('posts'), mongoJSON, {relations})
+                    .select()
+                    .orderBy('id')
+                    .then(result => result.should.matchIds(ids));
+
+                it('restricts the rows it reads', function () {
+                    // Posts 4, 6 and 8 have an author counted over a tag second, post 7 has no tag at all
+                    return matchAggregateIds({$and: [{tagged_author_count: 0}, {'posts_tags.sort_order': 1}]}, [1, 2, 3, 5, 7]);
+                });
+
+                it('by an alias, is a condition of its own', function () {
+                    return matchAggregateIds({$and: [{aliased_tagged_author_count: {$gt: 0}}, {'posts_tags.sort_order': 1}]}, [4, 6, 8]);
+                });
+            });
+
+            it('on another relation through the same joining table, restricts its join rows', function () {
+                // Posts 4 and 6 have animal second and another tag first
+                return matchIds({$and: [{'topics.slug': 'animal'}, {'posts_tags.sort_order': 0}]}, [2]);
+            });
+
+            it('on its relation, when another relation has its own joining table condition', function () {
+                // pat is the second author of post 4 only
+                return matchIds({$and: [
+                    {'authors.slug': 'pat'},
+                    {'posts_authors.sort_order': 1},
+                    {'tags.slug': 'animal'},
+                    {'posts_tags.sort_order': 1}
+                ]}, [4]);
+            });
+        });
+
+        describe('in a group', function () {
+            it('of only joining table conditions inside an $or', function () {
+                // Posts 4 and 8 have a tag second and an author second, post 2 is a draft
+                return matchIds({$or: [
+                    {$and: [{'posts_tags.sort_order': 1}, {'posts_authors.sort_order': 1}]},
+                    {status: 'draft'}
+                ]}, [2, 4, 8]);
+            });
+
+            it('negated, matches the posts with no such join row', function () {
+                // What nql parses -(posts_tags.sort_order:0) to
+                return matchIds({$nor: [{'posts_tags.sort_order': 0}]}, [7, 8]);
+            });
+
+            it('negated, beside a column', function () {
+                // What nql parses -(posts_tags.sort_order:0+featured:true) to. Posts 3 to 6 are
+                // featured and have a tag first
+                return matchIds({$nor: [{$and: [{'posts_tags.sort_order': 0}, {featured: true}]}]}, [1, 2, 7, 8]);
+            });
+
+            it('negated, beside a relation with another joining table', function () {
+                // Posts 4 and 8 are by sam and have a tag second
+                return matchIds({$nor: [{$and: [{'authors.slug': 'sam'}, {'posts_tags.sort_order': 1}]}]}, [1, 2, 3, 5, 6, 7]);
+            });
+        });
+
+        // Ghost's event models, such as MemberClickEvent, query a joining table with a relation
+        // whose joining table is the table queried
+        describe('on a query of the joining table itself', function () {
+            const relations = {
+                tag: {
+                    tableName: 'tags',
+                    tableNameAs: 'tag',
+                    type: 'manyToMany',
+                    joinTable: 'posts_tags',
+                    joinFrom: 'id',
+                    joinTo: 'tag_id'
+                }
+            };
+
+            const matchJoinRows = (mongoJSON, rows) => convertor(knex('posts_tags'), mongoJSON, {relations})
+                .select('post_id', 'tag_id')
+                .orderBy('id')
+                .then(result => result.map(row => [row.post_id, row.tag_id]).should.eql(rows));
+
+            it('on its own', function () {
+                return matchJoinRows({'posts_tags.sort_order': 1}, [[4, 2], [6, 2], [8, 4]]);
+            });
+
+            it('beside its relation', function () {
+                return matchJoinRows({$and: [{'tag.slug': 'animal'}, {'posts_tags.sort_order': 1}]}, [[4, 2], [6, 2]]);
+            });
+        });
+
+        // Ghost's MemberCreatedEvent left-joins its relation's table
+        describe('of a relation that left-joins its related table', function () {
+            const relations = {
+                comments: {
+                    tableName: 'comments',
+                    type: 'manyToMany',
+                    joinTable: 'posts_comments',
+                    joinFrom: 'post_id',
+                    joinTo: 'comment_id',
+                    joinToForeign: 'comment_provider_id',
+                    joinType: 'leftJoin'
+                }
+            };
+
+            before(function () {
+                return knex('posts_comments').insert({post_id: 3, comment_id: null});
+            });
+
+            after(function () {
+                return knex('posts_comments').whereNull('comment_id').del();
+            });
+
+            it('on its own, keeps a join row with no related row', function () {
+                // Built through the relation, as the inner-joined relation leaves post 3 out
+                return Promise.all([
+                    convertor(knex('posts'), {'posts_comments.post_id': {$in: [1, 3]}}, {relations})
+                        .select()
+                        .orderBy('id')
+                        .then(result => result.should.matchIds([1, 3])),
+                    matchIds({'posts_comments.post_id': {$in: [1, 3]}}, [1])
+                ]);
             });
         });
     });

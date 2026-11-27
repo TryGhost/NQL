@@ -122,6 +122,16 @@ describe('Negated groups on members', function () {
         // No column these groups test holds a NULL. Each group is the members with that label
         (await memberIds('-(label:-vip)+-(label:-beta)')).should.eql([6]);
     });
+
+    it('leaves out the members with a join row that a condition on the joining table matches', async function () {
+        // No column this group tests holds a NULL. Only member 6 has label 2
+        (await memberIds('-(members_labels.label_id:2)')).should.eql([1, 2, 3, 4, 5]);
+    });
+
+    it('leaves out a group that ANDs a condition on a joining table with a column', async function () {
+        // No column this group tests holds a NULL. Member 3 is the only free member with label 1
+        (await memberIds('-(members_labels.label_id:1+status:free)')).should.eql([1, 2, 4, 5, 6]);
+    });
 });
 
 describe('Negated groups on JSON objects', function () {
