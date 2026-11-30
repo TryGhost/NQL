@@ -219,6 +219,35 @@ describe('Parser', function () {
         it('can parse NOT a Number', function () {
             parse('count:-5').should.eql({count: {$ne: 5}});
         });
+
+        it('can parse a decimal Number', function () {
+            parse('email_open_rate:33.5').should.eql({email_open_rate: 33.5});
+            parse('email_open_rate:33.25').should.eql({email_open_rate: 33.25});
+            parse('email_open_rate:>33.5').should.eql({email_open_rate: {$gt: 33.5}});
+            parse('email_open_rate:-0.5').should.eql({email_open_rate: {$ne: 0.5}});
+            parse('email_open_rate:[1.5,2]').should.eql({email_open_rate: {$in: [1.5, 2]}});
+        });
+
+        it('reads leading and trailing zeros as the same Number', function () {
+            parse('count:1.0').should.eql({count: 1});
+            parse('count:01.5').should.eql({count: 1.5});
+            parse('count:007').should.eql({count: 7});
+        });
+
+        it('reads a Number too long for exact digits as the nearest one', function () {
+            parse('count:12345678901234567890').should.eql({count: 12345678901234567000});
+        });
+
+        it('reads an exponent, or a point with no digit before it, as text', function () {
+            parse('count:1e5').should.eql({count: '1e5'});
+            parse('count:.5').should.eql({count: '.5'});
+        });
+
+        it('rejects a Number that ends in a point', function () {
+            (function () {
+                parse('count:1.');
+            }).should.throw(parserError);
+        });
     });
 
     describe('Logical Query Operators', function () {

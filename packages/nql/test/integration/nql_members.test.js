@@ -5,12 +5,12 @@ const knex = utils.db.client;
 
 // The relation types and names of Ghost's member filter, over the tables in ./members.
 // Members (see ./members/fixtures/base.json):
-//  1: paid, seen 2026-11-01, label vip, tier gold, weekly newsletter, active subscription, company Ghost
-//  2: paid, never seen, tier gold, weekly newsletter, active subscription, company Acme
-//  3: free, seen 2026-10-01, label vip, weekly newsletter
-//  4: free, never seen, weekly and daily newsletters
-//  5: comped, seen 2026-11-20, label vip, tier silver, daily newsletter, canceled subscription, company Ghost
-//  6: paid, seen 2025-01-01, labels vip and beta, tier gold, no newsletter, active subscription, company with no value
+//  1: paid, seen 2026-11-01, label vip, tier gold, weekly newsletter, active subscription, company Ghost, opens 40%
+//  2: paid, never seen, tier gold, weekly newsletter, active subscription, company Acme, opens 33%
+//  3: free, seen 2026-10-01, label vip, weekly newsletter, opens 34%
+//  4: free, never seen, weekly and daily newsletters, no open rate
+//  5: comped, seen 2026-11-20, label vip, tier silver, daily newsletter, canceled subscription, company Ghost, opens 100%
+//  6: paid, seen 2025-01-01, labels vip and beta, tier gold, no newsletter, active subscription, company with no value, opens 0%
 const options = {
     relations: {
         labels: {
@@ -121,6 +121,24 @@ describe('Negated groups on members', function () {
     it('leaves out two groups that each negate the same key', async function () {
         // No column these groups test holds a NULL. Each group is the members with that label
         (await memberIds('-(label:-vip)+-(label:-beta)')).should.eql([6]);
+    });
+});
+
+describe('Decimal numbers on members', function () {
+    before(utils.db.setup('members'));
+    after(utils.db.teardown('members'));
+
+    it('compares with the decimal as written', async function () {
+        (await memberIds('email_open_rate:<33.5')).should.eql([2, 6]);
+        (await memberIds('email_open_rate:>33.5')).should.eql([1, 3, 5]);
+        (await memberIds('email_open_rate:33.5')).should.eql([]);
+        (await memberIds('email_open_rate:[33.5,34]')).should.eql([3]);
+    });
+
+    it('compares whole numbers as before', async function () {
+        (await memberIds('email_open_rate:<33')).should.eql([6]);
+        (await memberIds('email_open_rate:33')).should.eql([2]);
+        (await memberIds('email_open_rate:[33,34]')).should.eql([2, 3]);
     });
 });
 
