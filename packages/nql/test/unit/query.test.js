@@ -72,7 +72,7 @@ describe('NQL -> SQL', function () {
 
             query = nql('tag:-tag1+tag:-tag2');
             query.toJSON().should.eql({tag: {$nin: ['tag1', 'tag2']}});
-            query.querySQL(knex('posts')).toQuery().should.eql('select * from `posts` where `posts`.`tag` not in (\'tag1\', \'tag2\')');
+            query.querySQL(knex('posts')).toQuery().should.eql('select * from `posts` where (`posts`.`tag` is null or `posts`.`tag` not in (\'tag1\', \'tag2\'))');
         });
 
         it('can collapse NE filters that are in nested $and statements', function () {
@@ -80,7 +80,7 @@ describe('NQL -> SQL', function () {
 
             query = nql('(tag:-tag1+tag:-tag2)+type:post');
             query.toJSON().should.eql({$and: [{tag: {$nin: ['tag1', 'tag2']}}, {type: 'post'}]});
-            query.querySQL(knex('posts')).toQuery().should.eql('select * from `posts` where (`posts`.`tag` not in (\'tag1\', \'tag2\') and `posts`.`type` = \'post\')');
+            query.querySQL(knex('posts')).toQuery().should.eql('select * from `posts` where ((`posts`.`tag` is null or `posts`.`tag` not in (\'tag1\', \'tag2\')) and `posts`.`type` = \'post\')');
         });
 
         it('can collapse multiple NE filters into a single NOT IN', function () {
@@ -88,7 +88,7 @@ describe('NQL -> SQL', function () {
 
             query = nql('tag:-tag1+tag:-tag2+tag:-tag3+tag:-tag4+tag:-tag5');
             query.toJSON().should.eql({tag: {$nin: ['tag1', 'tag2', 'tag3', 'tag4', 'tag5']}});
-            query.querySQL(knex('posts')).toQuery().should.eql('select * from `posts` where `posts`.`tag` not in (\'tag1\', \'tag2\', \'tag3\', \'tag4\', \'tag5\')');
+            query.querySQL(knex('posts')).toQuery().should.eql('select * from `posts` where (`posts`.`tag` is null or `posts`.`tag` not in (\'tag1\', \'tag2\', \'tag3\', \'tag4\', \'tag5\'))');
         });
 
         it('will not collapse not equals and nequals on the same property', function () {
@@ -96,7 +96,7 @@ describe('NQL -> SQL', function () {
 
             query = nql('tag:-tag1+tag:tag2');
             query.toJSON().should.eql({$and: [{tag: {$ne: 'tag1'}}, {tag: 'tag2'}]});
-            query.querySQL(knex('posts')).toQuery().should.eql('select * from `posts` where (`posts`.`tag` != \'tag1\' and `posts`.`tag` = \'tag2\')');
+            query.querySQL(knex('posts')).toQuery().should.eql('select * from `posts` where ((`posts`.`tag` is null or `posts`.`tag` != \'tag1\') and `posts`.`tag` = \'tag2\')');
         });
 
         it('keeps not-equal filters when combined with other filters', function () {
@@ -132,7 +132,7 @@ describe('NQL -> SQL', function () {
                 ]
             });
 
-            query.querySQL(knex('members')).toQuery().should.eql('select * from `members` where ((`members`.`status` != \'free\' or `members`.`email_disabled` = 1) and (`members`.`status` != \'active\' or `members`.`email_disabled` = 1))');
+            query.querySQL(knex('members')).toQuery().should.eql('select * from `members` where (((`members`.`status` is null or `members`.`status` != \'free\') or `members`.`email_disabled` = 1) and ((`members`.`status` is null or `members`.`status` != \'active\') or `members`.`email_disabled` = 1))');
         });
     });
 });

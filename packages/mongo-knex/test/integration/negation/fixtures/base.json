@@ -1,0 +1,42 @@
+{
+    "posts": [
+        {"id": 1, "status": "published", "featured": true, "image": "a.jpg"},
+        {"id": 2, "status": "published", "featured": false, "image": null},
+        {"id": 3, "status": "published", "featured": true, "image": null},
+        {"id": 4, "status": "draft", "featured": false, "image": "b.jpg"},
+        {"id": 5, "status": "published", "featured": true, "image": "a.jpg"},
+        {"id": 6, "status": "published", "featured": false, "image": "c.jpg"},
+        {"id": 7, "status": "draft", "featured": true, "image": null}
+    ],
+    "tags": [
+        {"id": 1, "slug": "news", "visibility": "public", "description": "about news"},
+        {"id": 2, "slug": "tech", "visibility": "public", "description": null},
+        {"id": 3, "slug": "hidden", "visibility": "internal", "description": "staff only"},
+        {"id": 4, "slug": "life", "visibility": "public", "description": null}
+    ],
+    "posts_tags": [
+        {"post_id": 1, "tag_id": 1, "sort_order": 0},
+        {"post_id": 1, "tag_id": 2, "sort_order": 1},
+        {"post_id": 2, "tag_id": 2, "sort_order": 0},
+        {"post_id": 4, "tag_id": 3, "sort_order": 0},
+        {"post_id": 4, "tag_id": 1, "sort_order": 1},
+        {"post_id": 5, "tag_id": 3, "sort_order": 0},
+        {"post_id": 6, "tag_id": 4, "sort_order": 0},
+        {"post_id": 6, "tag_id": 1, "sort_order": 1}
+    ],
+    "posts_meta": [
+        {"post_id": 1, "meta_title": "one"},
+        {"post_id": 2, "meta_title": null},
+        {"post_id": 4, "meta_title": "four"},
+        {"post_id": 6, "meta_title": null},
+        {"post_id": 7, "meta_title": "seven"}
+    ],
+    "post_fields": [
+        {"post_id": 1, "field_key": "company", "value_text": "ghost"},
+        {"post_id": 1, "field_key": "city", "value_text": "berlin"},
+        {"post_id": 2, "field_key": "company", "value_text": "acme"},
+        {"post_id": 4, "field_key": "company", "value_text": null},
+        {"post_id": 5, "field_key": "company", "value_text": "ghost"},
+        {"post_id": 6, "field_key": "city", "value_text": "paris"}
+    ]
+}

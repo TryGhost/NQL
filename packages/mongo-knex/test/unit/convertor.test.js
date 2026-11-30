@@ -93,7 +93,7 @@ describe('Comparison Query Operators', function () {
 
     it('can match not equals', function () {
         runQuery({id: {$ne: 2}})
-            .should.eql('select * from `posts` where `posts`.`id` != 2');
+            .should.eql('select * from `posts` where (`posts`.`id` is null or `posts`.`id` != 2)');
     });
 
     it('can match gt', function () {
@@ -128,12 +128,12 @@ describe('Comparison Query Operators', function () {
 
     it('can match simple NOT in (single value)', function () {
         runQuery({id: {$nin: [2]}})
-            .should.eql('select * from `posts` where `posts`.`id` not in (2)');
+            .should.eql('select * from `posts` where (`posts`.`id` is null or `posts`.`id` not in (2))');
     });
 
     it('can match simple NOT in (multiple values)', function () {
         runQuery({id: {$nin: [1, 3]}})
-            .should.eql('select * from `posts` where `posts`.`id` not in (1, 3)');
+            .should.eql('select * from `posts` where (`posts`.`id` is null or `posts`.`id` not in (1, 3))');
     });
 
     it('can match array in (single value)', function () {
@@ -148,12 +148,21 @@ describe('Comparison Query Operators', function () {
 
     it('can match array NOT in (single value)', function () {
         runQuery({tags: {$nin: ['video']}})
-            .should.eql('select * from `posts` where `posts`.`tags` not in (\'video\')');
+            .should.eql('select * from `posts` where (`posts`.`tags` is null or `posts`.`tags` not in (\'video\'))');
     });
 
     it('can match array NOT in (multiple values)', function () {
         runQuery({tags: {$nin: ['video', 'audio']}})
-            .should.eql('select * from `posts` where `posts`.`tags` not in (\'video\', \'audio\')');
+            .should.eql('select * from `posts` where (`posts`.`tags` is null or `posts`.`tags` not in (\'video\', \'audio\'))');
+    });
+
+    it('leaves a NOT in that names null as it was', function () {
+        runQuery({image: {$nin: [null, 'a.jpg']}})
+            .should.eql('select * from `posts` where `posts`.`image` not in (NULL, \'a.jpg\')');
+    });
+
+    it('rejects a NOT like whose value isn\'t a pattern, as before', function () {
+        (() => runQuery({title: {$not: 'a'}})).should.throw(TypeError);
     });
 
     it('can match like', function () {
@@ -337,7 +346,7 @@ describe('Logical Groups', function () {
                         {image: {$ne: null}},
                         {featured: true}]
             })
-                .should.eql('select * from `posts` where (`posts`.`author` != \'joe\' or `posts`.`tags` in (\'photo\') or `posts`.`image` is not null or `posts`.`featured` = true)');
+                .should.eql('select * from `posts` where ((`posts`.`author` is null or `posts`.`author` != \'joe\') or `posts`.`tags` in (\'photo\') or `posts`.`image` is not null or `posts`.`featured` = true)');
         });
 
         it('RIGHT grouped version', function () {
@@ -351,7 +360,7 @@ describe('Logical Groups', function () {
                                     {featured: true}]
                         }]
             })
-                .should.eql('select * from `posts` where (`posts`.`author` != \'joe\' or (`posts`.`tags` in (\'photo\') or `posts`.`image` is not null or `posts`.`featured` = true))');
+                .should.eql('select * from `posts` where ((`posts`.`author` is null or `posts`.`author` != \'joe\') or (`posts`.`tags` in (\'photo\') or `posts`.`image` is not null or `posts`.`featured` = true))');
         });
 
         it('LEFT grouped version', function () {
@@ -366,7 +375,7 @@ describe('Logical Groups', function () {
                     },
                     {author: {$ne: 'joe'}}]
             })
-                .should.eql('select * from `posts` where ((`posts`.`tags` in (\'photo\') or `posts`.`image` is not null or `posts`.`featured` = true) or `posts`.`author` != \'joe\')');
+                .should.eql('select * from `posts` where ((`posts`.`tags` in (\'photo\') or `posts`.`image` is not null or `posts`.`featured` = true) or (`posts`.`author` is null or `posts`.`author` != \'joe\'))');
         });
     });
 
@@ -379,7 +388,7 @@ describe('Logical Groups', function () {
                         {image: {$ne: null}},
                         {featured: true}]
             })
-                .should.eql('select * from `posts` where (`posts`.`author` != \'joe\' and `posts`.`tags` in (\'photo\') and `posts`.`image` is not null and `posts`.`featured` = true)');
+                .should.eql('select * from `posts` where ((`posts`.`author` is null or `posts`.`author` != \'joe\') and `posts`.`tags` in (\'photo\') and `posts`.`image` is not null and `posts`.`featured` = true)');
         });
 
         it('RIGHT grouped version', function () {
@@ -393,7 +402,7 @@ describe('Logical Groups', function () {
                                     {featured: true}]
                         }]
             })
-                .should.eql('select * from `posts` where (`posts`.`author` != \'joe\' and (`posts`.`tags` in (\'photo\') and `posts`.`image` is not null and `posts`.`featured` = true))');
+                .should.eql('select * from `posts` where ((`posts`.`author` is null or `posts`.`author` != \'joe\') and (`posts`.`tags` in (\'photo\') and `posts`.`image` is not null and `posts`.`featured` = true))');
         });
 
         it('LEFT grouped version', function () {
@@ -407,7 +416,7 @@ describe('Logical Groups', function () {
                     },
                     {author: {$ne: 'joe'}}]
             })
-                .should.eql('select * from `posts` where ((`posts`.`tags` in (\'photo\') and `posts`.`image` is not null and `posts`.`featured` = true) and `posts`.`author` != \'joe\')');
+                .should.eql('select * from `posts` where ((`posts`.`tags` in (\'photo\') and `posts`.`image` is not null and `posts`.`featured` = true) and (`posts`.`author` is null or `posts`.`author` != \'joe\'))');
         });
     });
 
@@ -423,7 +432,7 @@ describe('Logical Groups', function () {
                                     {featured: true}]
                         }]
             })
-                .should.eql('select * from `posts` where (`posts`.`author` != \'joe\' or (`posts`.`tags` in (\'photo\') and `posts`.`image` is not null and `posts`.`featured` = true))');
+                .should.eql('select * from `posts` where ((`posts`.`author` is null or `posts`.`author` != \'joe\') or (`posts`.`tags` in (\'photo\') and `posts`.`image` is not null and `posts`.`featured` = true))');
         });
 
         it('RIGHT grouped version', function () {
@@ -437,7 +446,7 @@ describe('Logical Groups', function () {
                                     {featured: true}]
                         }]
             })
-                .should.eql('select * from `posts` where (`posts`.`author` != \'joe\' or (`posts`.`tags` in (\'photo\') and `posts`.`image` is not null and `posts`.`featured` = true))');
+                .should.eql('select * from `posts` where ((`posts`.`author` is null or `posts`.`author` != \'joe\') or (`posts`.`tags` in (\'photo\') and `posts`.`image` is not null and `posts`.`featured` = true))');
         });
 
         it('LEFT grouped version', function () {
@@ -451,7 +460,7 @@ describe('Logical Groups', function () {
                     },
                     {author: {$ne: 'joe'}}]
             })
-                .should.eql('select * from `posts` where ((`posts`.`tags` in (\'photo\') and `posts`.`image` is not null and `posts`.`featured` = true) or `posts`.`author` != \'joe\')');
+                .should.eql('select * from `posts` where ((`posts`.`tags` in (\'photo\') and `posts`.`image` is not null and `posts`.`featured` = true) or (`posts`.`author` is null or `posts`.`author` != \'joe\'))');
         });
     });
 
@@ -467,7 +476,7 @@ describe('Logical Groups', function () {
                     {image: {$ne: null}},
                     {featured: true}]
             })
-                .should.eql('select * from `posts` where ((`posts`.`author` != \'joe\' and `posts`.`tags` in (\'photo\')) or `posts`.`image` is not null or `posts`.`featured` = true)');
+                .should.eql('select * from `posts` where (((`posts`.`author` is null or `posts`.`author` != \'joe\') and `posts`.`tags` in (\'photo\')) or `posts`.`image` is not null or `posts`.`featured` = true)');
         });
 
         it('RIGHT grouped version', function () {
@@ -481,7 +490,7 @@ describe('Logical Groups', function () {
                                     {featured: true}]
                         }]
             })
-                .should.eql('select * from `posts` where (`posts`.`author` != \'joe\' and (`posts`.`tags` in (\'photo\') or `posts`.`image` is not null or `posts`.`featured` = true))');
+                .should.eql('select * from `posts` where ((`posts`.`author` is null or `posts`.`author` != \'joe\') and (`posts`.`tags` in (\'photo\') or `posts`.`image` is not null or `posts`.`featured` = true))');
         });
 
         it('LEFT grouped version', function () {
@@ -495,7 +504,7 @@ describe('Logical Groups', function () {
                     },
                     {author: {$ne: 'joe'}}]
             })
-                .should.eql('select * from `posts` where ((`posts`.`tags` in (\'photo\') or `posts`.`image` is not null or `posts`.`featured` = true) and `posts`.`author` != \'joe\')');
+                .should.eql('select * from `posts` where ((`posts`.`tags` in (\'photo\') or `posts`.`image` is not null or `posts`.`featured` = true) and (`posts`.`author` is null or `posts`.`author` != \'joe\'))');
         });
     });
 });

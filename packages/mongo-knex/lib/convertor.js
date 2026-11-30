@@ -55,6 +55,13 @@ const isRangeOp = key => isOp(key) && _.includes(['$gt', '$gte', '$lt', '$lte'],
 const isStatementGroupOp = key => _.includes([compOps.$in, compOps.$nin], key);
 const isAggregateCompOp = key => Boolean(complementOps[key]);
 
+// Whether a statement says a column is not one or more values: `$ne`, `$nin` and `$not` with a
+// pattern. One that names null, such as `{$ne: null}` or `{$nin: [null, 'a']}`, also says the
+// column has a value, so it isn't one.
+const isNegationOfValues = (op, value) => (op === '$ne' && value !== null)
+    || (op === '$nin' && !_.castArray(value).includes(null))
+    || (op === '$not' && value instanceof RegExp);
+
 // Whether a condition holds no statement at some level, so the converter would build no SQL
 // for that part of it: an empty object, an empty group list, or a field with an empty
 // object of operators
@@ -246,11 +253,11 @@ class MongoToKnex {
     }
 
     /**
-     * Apply one comparison to a query builder. A regex reaches here only via a relation
-     * subquery — the top-level path handles it in buildComparison — so it is converted
-     * to the same LIKE-with-ESCAPE form that contains/startsWith/endsWith use, so they
-     * work on a related column too. Everything else is the plain
-     * `qb[whereType](column, op, value)` call.
+     * Apply one comparison to a query builder. A regex reaches here from a relation subquery
+     * or a negated column — buildComparison handles any other regex itself — so it is
+     * converted to the same LIKE-with-ESCAPE form that contains/startsWith/endsWith use, so
+     * they work there too. Everything else is the plain `qb[whereType](column, op, value)`
+     * call.
      */
     applyComparison(builder, whereType, column, op, value) {
         if (value instanceof RegExp) {
@@ -839,6 +846,17 @@ class MongoToKnex {
         const column = processedStatement.column;
         op = processedStatement.operator;
         value = processedStatement.value;
+
+        // CASE: a column with no value isn't any value, so "not x" keeps the rows where it is
+        //       NULL, which SQL's `!=`, `NOT IN` and `NOT LIKE` leave out:
+        //       `{image: {$ne: 'a.jpg'}}` is `(image IS NULL OR image != 'a.jpg')`
+        if (isNegationOfValues(op, value)) {
+            qb[mode === '$or' ? 'orWhere' : 'where']((noValueOrOther) => {
+                noValueOrOther.whereNull(column);
+                this.applyComparison(noValueOrOther, 'orWhere', column, comp, value);
+            });
+            return;
+        }
 
         if (op === '$regex' || op === '$not') {
             const {source, ignoreCase} = processRegExp(value);
