@@ -50,6 +50,49 @@ describe('Utils', function () {
 
             utils.expandFilters(filter, expansions).should.eql(processed);
         });
+
+        describe('a negation of a key whose expansion adds conditions', function () {
+            const expansions = [
+                {key: 'primary_tag', replacement: 'tags.slug', expansion: 'posts_tags.sort_order:0+tags.visibility:public'},
+                {key: 'tag', replacement: 'tags.slug'}
+            ];
+            const primaryTag = slug => ({$and: [
+                {'tags.slug': slug},
+                {'posts_tags.sort_order': 0},
+                {'tags.visibility': 'public'}
+            ]});
+
+            it('expands to the negated group of what it denies', function () {
+                utils.expandFilters({primary_tag: {$ne: 'en'}}, expansions).should.eql({$nor: [primaryTag('en')]});
+                utils.expandFilters({primary_tag: {$nin: ['en', 'de']}}, expansions).should.eql({$nor: [primaryTag({$in: ['en', 'de']})]});
+                utils.expandFilters({primary_tag: {$not: /en/i}}, expansions).should.eql({$nor: [primaryTag({$regex: /en/i})]});
+            });
+
+            it('expands in place when it names null, which says the key has a value', function () {
+                utils.expandFilters({primary_tag: {$ne: null}}, expansions).should.eql({$and: [
+                    {'tags.slug': {$ne: null}},
+                    {'posts_tags.sort_order': 0},
+                    {'tags.visibility': 'public'}
+                ]});
+                utils.expandFilters({primary_tag: {$nin: [null, 'en']}}, expansions).should.eql({$and: [
+                    {'tags.slug': {$nin: [null, 'en']}},
+                    {'posts_tags.sort_order': 0},
+                    {'tags.visibility': 'public'}
+                ]});
+            });
+
+            it('expands in place when it has more than one operator', function () {
+                utils.expandFilters({primary_tag: {$ne: 'en', $regex: /e/}}, expansions).should.eql({$and: [
+                    {'tags.slug': {$ne: 'en', $regex: /e/}},
+                    {'posts_tags.sort_order': 0},
+                    {'tags.visibility': 'public'}
+                ]});
+            });
+
+            it('leaves a key that only stands for another key to expand in place', function () {
+                utils.expandFilters({tag: {$ne: 'en'}}, expansions).should.eql({'tags.slug': {$ne: 'en'}});
+            });
+        });
     });
 
     describe('Parse expansions', function () {
@@ -174,6 +217,42 @@ describe('Utils', function () {
             };
             const output = {
                 tag: {$nin: ['tag1', 'tag2']}
+            };
+
+            utils.combineNeFilters(input).should.eql(output);
+        });
+
+        it('keeps a key beside the $and when combining leaves it one filter', function () {
+            const input = {
+                $and: [
+                    {tag: {$ne: 'tag1'}},
+                    {tag: {$ne: 'tag2'}}
+                ],
+                featured: true
+            };
+            const output = {
+                $and: [
+                    {tag: {$nin: ['tag1', 'tag2']}}
+                ],
+                featured: true
+            };
+
+            utils.combineNeFilters(input).should.eql(output);
+        });
+
+        it('keeps the combined $nin in the $and with the filters beside it', function () {
+            const input = {
+                $and: [
+                    {tag: {$ne: 'tag1'}},
+                    {featured: true},
+                    {tag: {$ne: 'tag2'}}
+                ]
+            };
+            const output = {
+                $and: [
+                    {tag: {$nin: ['tag1', 'tag2']}},
+                    {featured: true}
+                ]
             };
 
             utils.combineNeFilters(input).should.eql(output);

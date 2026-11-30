@@ -29,15 +29,59 @@ const parseExpansions = (expansions) => {
 };
 
 /**
+ * The statement a negation denies, when the negation is the complement of a statement: one
+ * value, several values with no null among them, or a pattern. A negation that names null also
+ * says the key has a value, so it isn't one.
+ *
+ * @param {*} value - The value of a statement on a key.
+ * @returns {*} - The statement it denies, or undefined.
+ */
+const deniedStatement = (value) => {
+    if (!_.isPlainObject(value) || Object.keys(value).length !== 1) {
+        return undefined;
+    }
+
+    const [[op, operand]] = Object.entries(value);
+
+    if (op === '$ne' && operand !== null) {
+        return operand;
+    }
+
+    if (op === '$nin' && !_.castArray(operand).includes(null)) {
+        return {$in: operand};
+    }
+
+    if (op === '$not') {
+        return {$regex: operand};
+    }
+
+    return undefined;
+};
+
+/**
  * Expands the filters in the given MongoDB query using the provided expansions.
+ *
+ * A key whose expansion adds conditions, such as `primary_tag`, which stands for the slug of a
+ * post's first tag when that tag is public, is one key: its negation selects every row its
+ * positive form doesn't. Expanded in place, `primary_tag:-blog` would negate the slug alone and
+ * keep the other conditions, leaving out the posts with no public first tag. So such a
+ * negation is expanded as the negated group of what it denies, `-(primary_tag:blog)`.
+ *
  * @param {Object} mongoJSON - The MongoDB query object.
  * @param {Object[]} expansions - The parsed expansions.
  * @returns {Object} - The expanded MongoDB query object.
  */
 const expandFilters = (mongoJSON, expansions) => {
     const parsedExpansions = parseExpansions(expansions);
+    const keysWithConditions = _.filter(parsedExpansions, 'expansion').map(expansion => expansion.key);
 
-    return mongoUtils.expandFilters(mongoJSON, parsedExpansions);
+    const negationsAsGroups = mongoUtils.mapQuery(mongoJSON, (value, key) => {
+        const denied = keysWithConditions.includes(key) ? deniedStatement(value) : undefined;
+
+        return denied === undefined ? {[key]: value} : {$nor: [{[key]: denied}]};
+    });
+
+    return mongoUtils.expandFilters(negationsAsGroups, parsedExpansions);
 };
 
 /**
@@ -61,6 +105,7 @@ const combineNeFilters = (mongoJSON) => {
 
     // Filter for keys that have multiple '$ne' filters
     const neKeysWithMultipleFilters = Object.keys(neGroups).filter(key => neGroups[key].length > 1);
+    let combined = false;
 
     // Process each key with multiple '$ne' filters
     neKeysWithMultipleFilters.forEach((key) => {
@@ -71,26 +116,23 @@ const combineNeFilters = (mongoJSON) => {
             return;
         }
 
-        // Replace multiple '$ne' with a single '$nin' and remove original filters
-        mongoJSON[key] = {$nin: neValues};
-        neGroups[key].forEach((filter) => {
-            const index = andFilters.indexOf(filter);
-            if (index > -1) {
-                andFilters.splice(index, 1);
-            }
+        // Replace multiple '$ne' with a single '$nin' where the first of them was, so it stays in
+        // the '$and' with the filters beside it, and remove the others
+        const [first, ...others] = neGroups[key];
+
+        andFilters[andFilters.indexOf(first)] = {[key]: {$nin: neValues}};
+        others.forEach((filter) => {
+            andFilters.splice(andFilters.indexOf(filter), 1);
         });
+        combined = true;
     });
 
-    // Clean up the '$and' filter if it's empty after processing
-    if (andFilters.length === 0) {
-        delete mongoJSON.$and;
-    }
-
     // Recursively process nested '$and' filters
-    for (const key in mongoJSON) {
-        if (key === '$and') {
-            mongoJSON[key] = mongoJSON[key].map(combineNeFilters);
-        }
+    mongoJSON.$and = andFilters.map(combineNeFilters);
+
+    // An '$and' that combining left with one filter is that filter
+    if (combined && mongoJSON.$and.length === 1 && Object.keys(mongoJSON).length === 1) {
+        return mongoJSON.$and[0];
     }
 
     return mongoJSON;

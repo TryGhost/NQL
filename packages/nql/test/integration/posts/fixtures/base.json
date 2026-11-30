@@ -1,0 +1,43 @@
+{
+    "posts": [
+        {"id": 1, "status": "published", "featured": true},
+        {"id": 2, "status": "published", "featured": false},
+        {"id": 3, "status": "published", "featured": true},
+        {"id": 4, "status": "draft", "featured": false},
+        {"id": 5, "status": "published", "featured": true},
+        {"id": 6, "status": "published", "featured": false},
+        {"id": 7, "status": "draft", "featured": true}
+    ],
+    "tags": [
+        {"id": 1, "slug": "news", "visibility": "public"},
+        {"id": 2, "slug": "tech", "visibility": "public"},
+        {"id": 3, "slug": "hidden", "visibility": "internal"},
+        {"id": 4, "slug": "life", "visibility": "public"}
+    ],
+    "posts_tags": [
+        {"post_id": 1, "tag_id": 1, "sort_order": 0},
+        {"post_id": 1, "tag_id": 2, "sort_order": 1},
+        {"post_id": 2, "tag_id": 2, "sort_order": 0},
+        {"post_id": 4, "tag_id": 3, "sort_order": 0},
+        {"post_id": 4, "tag_id": 1, "sort_order": 1},
+        {"post_id": 5, "tag_id": 3, "sort_order": 0},
+        {"post_id": 6, "tag_id": 4, "sort_order": 0},
+        {"post_id": 6, "tag_id": 1, "sort_order": 1}
+    ],
+    "users": [
+        {"id": 1, "slug": "joe", "visibility": "public"},
+        {"id": 2, "slug": "sam", "visibility": "public"},
+        {"id": 3, "slug": "kim", "visibility": "public"}
+    ],
+    "posts_authors": [
+        {"post_id": 1, "author_id": 1, "sort_order": 0},
+        {"post_id": 1, "author_id": 2, "sort_order": 1},
+        {"post_id": 2, "author_id": 2, "sort_order": 0},
+        {"post_id": 3, "author_id": 1, "sort_order": 0},
+        {"post_id": 4, "author_id": 3, "sort_order": 0},
+        {"post_id": 4, "author_id": 1, "sort_order": 1},
+        {"post_id": 5, "author_id": 2, "sort_order": 0},
+        {"post_id": 6, "author_id": 1, "sort_order": 0},
+        {"post_id": 7, "author_id": 3, "sort_order": 0}
+    ]
+}
