@@ -1,11 +1,11 @@
 {
     "members": [
-        {"id": 1, "email": "alice@example.com", "status": "paid", "last_seen_at": "2026-11-01 10:00:00"},
-        {"id": 2, "email": "bob@example.com", "status": "paid", "last_seen_at": null},
-        {"id": 3, "email": "carol@example.com", "status": "free", "last_seen_at": "2026-10-01 10:00:00"},
-        {"id": 4, "email": "dan@example.com", "status": "free", "last_seen_at": null},
-        {"id": 5, "email": "erin@example.com", "status": "comped", "last_seen_at": "2026-11-20 10:00:00"},
-        {"id": 6, "email": "frank@example.com", "status": "paid", "last_seen_at": "2025-01-01 10:00:00"}
+        {"id": 1, "email": "alice@example.com", "status": "paid", "last_seen_at": "2026-11-01 10:00:00", "email_open_rate": 40},
+        {"id": 2, "email": "bob@example.com", "status": "paid", "last_seen_at": null, "email_open_rate": 33},
+        {"id": 3, "email": "carol@example.com", "status": "free", "last_seen_at": "2026-10-01 10:00:00", "email_open_rate": 34},
+        {"id": 4, "email": "dan@example.com", "status": "free", "last_seen_at": null, "email_open_rate": null},
+        {"id": 5, "email": "erin@example.com", "status": "comped", "last_seen_at": "2026-11-20 10:00:00", "email_open_rate": 100},
+        {"id": 6, "email": "frank@example.com", "status": "paid", "last_seen_at": "2025-01-01 10:00:00", "email_open_rate": 0}
     ],
     "labels": [
         {"id": 1, "slug": "vip"},

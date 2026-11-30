@@ -78,7 +78,7 @@ VALUE
     : NULL { $$ = null }
     | TRUE { $$ = true }
     | FALSE { $$ = false }
-    | NUMBER { $$ = parseInt(yytext); }
+    | NUMBER { $$ = Number(yytext); }
     | NOW DATEOP AMOUNT INTERVAL { $$ = yy.relDateToAbsolute($2, $3, $4) }
     | LITERAL { $$ = yy.unescape($1); }
     | STRING  { $1 = $1.replace(/^'|'$/g, ''); $$ = yy.unescape($1); }

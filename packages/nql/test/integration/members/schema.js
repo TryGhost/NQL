@@ -21,6 +21,7 @@ module.exports.up = function (knex) {
             table.string('email', 191);
             table.string('status', 50).notNullable();
             table.dateTime('last_seen_at').nullable();
+            table.integer('email_open_rate').unsigned().nullable();
         }))
         .then(() => knex.schema.createTable('labels', (table) => {
             table.increments('id').primary();
