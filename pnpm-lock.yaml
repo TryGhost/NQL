@@ -283,7 +283,7 @@ importers:
         specifier: ^0.7.0
         version: link:../mongo-utils
       '@tryghost/nql-lang':
-        specifier: ^0.8.0
+        specifier: ^0.8.1
         version: link:../nql-lang
       lodash:
         specifier: 4.18.1
