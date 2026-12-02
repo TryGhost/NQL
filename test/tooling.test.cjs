@@ -26,8 +26,8 @@ test('MySQL test suites use separate databases under the current environment', (
         'NQL and mongo-knex create/drop the same table names and must use separate MySQL databases');
 });
 
-// These internal imports deliberately target the Nx version patched in this repo.
-// An Nx update must rerun these tests before removing or replacing the patch.
+// These internal imports deliberately target Nx's Minimatch 11 integration.
+// Nx 24.1.0 replaced the removed makeRe() calls (nrwl/nx#37727); rerun these on Nx updates.
 const nxRoot = dirname(require.resolve('nx/package.json'));
 const nxRequire = createRequire(join(nxRoot, 'package.json'));
 const {findMatchingProjects, getMatchingStringsWithCache} = require(join(nxRoot, 'dist/src/utils/find-matching-projects'));
