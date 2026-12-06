@@ -230,12 +230,22 @@ describe('Parser', function () {
 
         it('reads leading and trailing zeros as the same Number', function () {
             parse('count:1.0').should.eql({count: 1});
+            parse('count:1.0000000000000000').should.eql({count: 1});
             parse('count:01.5').should.eql({count: 1.5});
             parse('count:007').should.eql({count: 7});
         });
 
-        it('reads a Number too long for exact digits as the nearest one', function () {
-            parse('count:12345678901234567890').should.eql({count: 12345678901234567000});
+        it('reads a whole Number too long for exact digits as text', function () {
+            parse('count:12345678901234567890').should.eql({count: '12345678901234567890'});
+            parse('count:9007199254740993').should.eql({count: '9007199254740993'});
+            parse('count:9007199254740991').should.eql({count: 9007199254740991});
+        });
+
+        it('keeps all-digit ids as text in a list', function () {
+            parse('id:[123456789012345678901234,abc]').should.eql({id: {$in: ['123456789012345678901234', 'abc']}});
+            parse('id:[000000000000000000000001,abc]').should.eql({id: {$in: ['000000000000000000000001', 'abc']}});
+            parse('count:0000000000000001').should.eql({count: 1});
+            parse('count:00000000000000001').should.eql({count: '00000000000000001'});
         });
 
         it('reads an exponent, or a point with no digit before it, as text', function () {

@@ -163,7 +163,7 @@ case 23:
  this.$ = false 
 break;
 case 24:
- this.$ = Number(yytext); 
+ this.$ = yy.number(yytext); 
 break;
 case 25:
  this.$ = yy.relDateToAbsolute($$[$0-2], $$[$0-1], $$[$0]) 
