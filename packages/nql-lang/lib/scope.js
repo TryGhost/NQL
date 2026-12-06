@@ -23,6 +23,8 @@ const SQL_FORMAT = 'yyyy-MM-dd HH:mm:ss';
 // the parsed filter.
 const GROUP = Symbol('group');
 
+const MAX_SAFE_DIGITS = String(Number.MAX_SAFE_INTEGER).length;
+
 module.exports = {
     // A group that holds only another group is the same group, so it is marked once
     group(value) {
@@ -31,6 +33,13 @@ module.exports = {
 
     ungroup(value) {
         return value && value[GROUP] !== undefined ? value[GROUP] : value;
+    },
+
+    // Digits that can't be held exactly, or are written longer than any that can, stay text so an all-digit id keeps its value
+    number(text) {
+        const value = Number(text);
+        const exact = Number.isSafeInteger(value) && text.length <= MAX_SAFE_DIGITS;
+        return /^\d+$/.test(text) && !exact ? text : value;
     },
 
     unescape(value) {
