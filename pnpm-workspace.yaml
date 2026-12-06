@@ -9,7 +9,7 @@ overrides:
   underscore: 1.13.8
   # These parents use the public glob/matching APIs supported by the patched majors.
   'glob@13': 14.0.6
-  'minimatch@10': 11.0.9
+  'minimatch@10': 11.0.10
 
 minimumReleaseAge: 4320
 strictDepBuilds: true
