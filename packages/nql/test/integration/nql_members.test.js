@@ -142,6 +142,94 @@ describe('Decimal numbers on members', function () {
     });
 });
 
+const fixtures = require('./members/fixtures/base.json');
+
+const relatedRows = (member, links, key, table) => links
+    .filter(link => link.member_id === member.id)
+    .map(link => fixtures[table].find(row => row.id === link[key]));
+
+const memberObjects = fixtures.members.map((member) => {
+    const labels = relatedRows(member, fixtures.members_labels, 'label_id', 'labels');
+    const products = relatedRows(member, fixtures.members_products, 'product_id', 'products');
+    const metafields = fixtures.members_metafield_values.find(row => row.member_id === member.id);
+    return Object.assign({}, member, {labels, products, label_count: labels.length}, metafields && {metafields});
+});
+
+const everyone = [1, 2, 3, 4, 5, 6];
+
+const expectMembers = async (filter, ids, extra = {}) => {
+    const query = () => nql(filter, Object.assign({}, options, extra));
+    const rows = await query().querySQL(knex('members')).select('members.id').orderBy('members.id');
+    rows.map(row => row.id).should.eql(ids, `${filter} in SQL`);
+    memberObjects.filter(member => query().queryJSON(member)).map(member => member.id).should.eql(ids, `${filter} in memory`);
+};
+
+describe('Empty lists on members', function () {
+    before(utils.db.setup('members'));
+    after(utils.db.teardown('members'));
+
+    it('matches no member for an empty list of a column, and every member for its negation', async function () {
+        await expectMembers('status:[]', []);
+        await expectMembers('status:-[]', everyone);
+        await expectMembers('last_seen_at:-[]', everyone);
+    });
+
+    it('matches no member for an empty list of labels, and every member for its negation, including members with no label', async function () {
+        await expectMembers('label:[]', []);
+        await expectMembers('label:-[]', everyone);
+        await expectMembers('labels.slug:-[]', everyone);
+    });
+
+    it('combines an empty list of labels with other conditions', async function () {
+        await expectMembers('label:[]+status:paid', []);
+        await expectMembers('label:-[]+status:paid', [1, 2, 6]);
+        await expectMembers('label:[],status:free', [3, 4]);
+        await expectMembers('label:-[],status:free', everyone);
+    });
+
+    it('combines an empty list of labels with other conditions on labels', async function () {
+        await expectMembers('label:[]+label:vip', []);
+        await expectMembers('label:-[]+label:vip', [1, 3, 5, 6]);
+        await expectMembers('label:[],label:beta', [6]);
+        await expectMembers('labels.slug:[]+labels.id:2', []);
+        await expectMembers('labels.slug:-[]+labels.id:2', [6]);
+        await expectMembers('labels.slug:[],labels.id:2', [6]);
+    });
+
+    it('negates a group that holds an empty list', async function () {
+        await expectMembers('-(label:[])', everyone);
+        await expectMembers('-(label:-[])', []);
+        await expectMembers('-(label:[],status:free)', [1, 2, 5, 6]);
+    });
+
+    it('matches no member for an empty list on a one-to-one relation, and every member for its negation, including members with no row', async function () {
+        await expectMembers('metafields.value_text:[]', []);
+        await expectMembers('metafields.value_text:-[]', everyone);
+        await expectMembers('metafields.value_text:[],metafields.value_text:Acme', [2]);
+        await expectMembers('metafields.value_text:-[]+metafields.value_text:Ghost', [1, 5]);
+    });
+
+    it('matches no member for an empty list of label counts, and every member for its negation', async function () {
+        await expectMembers('label_count:[]', []);
+        await expectMembers('label_count:-[]', everyone);
+        await expectMembers('label_count:[],label_count:0', [2, 4]);
+        await expectMembers('label_count:-[]+label_count:>1', [6]);
+        await expectMembers('-(label_count:[],label_count:0)', [1, 3, 5, 6]);
+    });
+
+    it('keeps an empty list through overrides, defaults and a transformer', async function () {
+        await expectMembers('label:[]', [], {overrides: 'status:paid'});
+        await expectMembers('label:-[]', [1, 2, 6], {overrides: 'status:paid'});
+        await expectMembers('label:-[]', [3, 4], {defaults: 'status:free'});
+        await expectMembers('status:-[]', everyone, {defaults: 'status:free'});
+
+        const transformer = nql.utils.mapKeyValues({key: {from: 'level', to: 'products.slug'}, values: [{from: 'top', to: 'gold'}]});
+        await expectMembers('level:[top]', [1, 2, 6], {transformer});
+        await expectMembers('level:[]', [], {transformer});
+        await expectMembers('level:-[]', everyone, {transformer});
+    });
+});
+
 describe('Negated groups on JSON objects', function () {
     it('matches an object the group does not match', function () {
         const query = nql('newsletters:weekly+-(status:paid+labels:vip)');
