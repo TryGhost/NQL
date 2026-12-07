@@ -948,6 +948,37 @@ describe('Relations', function () {
                         });
                 });
             });
+
+            // Shapes NQL never emits but hand-built queries do. Each used to OR what
+            // the condition ANDs, widening the result.
+            describe('condition with an implicit $and', function () {
+                it('featured:false AND tags.slug:classic, OR tags.slug:cgi', function () {
+                    return makeQuery({$or: [{featured: false, 'tags.slug': 'classic'}, {'tags.slug': 'cgi'}]})
+                        .select()
+                        .then((result) => {
+                            result.should.be.an.Array().with.lengthOf(2);
+                            result.should.matchIds([1, 3]);
+                        });
+                });
+
+                it('id >= 2 AND id <= 4, OR tags.slug:hash-internal', function () {
+                    return makeQuery({$or: [{id: {$gte: 2, $lte: 4}}, {'tags.slug': 'hash-internal'}]})
+                        .select()
+                        .then((result) => {
+                            result.should.be.an.Array().with.lengthOf(4);
+                            result.should.matchIds([2, 3, 4, 8]);
+                        });
+                });
+
+                it('posts_tags.sort_order >= 1 AND <= 1, OR id:1', function () {
+                    return makeQuery({$or: [{'posts_tags.sort_order': {$gte: 1, $lte: 1}}, {id: 1}]})
+                        .select()
+                        .then((result) => {
+                            result.should.be.an.Array().with.lengthOf(4);
+                            result.should.matchIds([1, 4, 6, 8]);
+                        });
+                });
+            });
         });
 
         describe('IN $in', function () {

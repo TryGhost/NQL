@@ -235,6 +235,18 @@ describe('Comparison Query Operators', function () {
 });
 
 describe('Unsupported comparison operators', function () {
+    it('throws on an operator in place of a field', function () {
+        (function () {
+            buildQuery({$not: {status: 'draft'}});
+        }).should.throw('Unsupported operator "$not"');
+    });
+
+    it('throws on an operator in place of a field inside a group, while building', function () {
+        (function () {
+            buildQuery({$or: [{id: 1}, {$and: [{$where: '1'}]}]});
+        }).should.throw('Unsupported operator "$where"');
+    });
+
     it('throws on an unknown operator instead of dropping the condition', function () {
         (function () {
             runQuery({status: {$typo: 'published'}});
@@ -498,6 +510,59 @@ describe('Logical Groups', function () {
                 .should.eql('select * from `posts` where ((`posts`.`tags` in (\'photo\') or `posts`.`image` is not null or `posts`.`featured` = true) and `posts`.`author` != \'joe\')');
         });
     });
+
+    describe('$or condition with an implicit $and', function () {
+        it('ANDs the keys of one condition', function () {
+            runQuery({$or: [{status: 'draft', featured: true}, {id: 1}]})
+                .should.eql('select * from `posts` where ((`posts`.`status` = \'draft\' and `posts`.`featured` = true) or `posts`.`id` = 1)');
+        });
+
+        it('ANDs a relation key with the other keys of its condition', function () {
+            runQuery({$or: [{status: 'draft', 'tags.slug': 'animal'}, {featured: true}]})
+                .should.eql('select * from `posts` where ((`posts`.`status` = \'draft\' and `posts`.`id` in (select `posts_tags`.`post_id` from `posts_tags` inner join `tags` on `tags`.`id` = `posts_tags`.`tag_id` where `tags`.`slug` = \'animal\')) or `posts`.`featured` = true)');
+        });
+
+        it('ANDs several operators on one key', function () {
+            runQuery({$or: [{id: {$gte: 2, $lte: 4}}, {featured: true}]})
+                .should.eql('select * from `posts` where ((`posts`.`id` >= 2 and `posts`.`id` <= 4) or `posts`.`featured` = true)');
+        });
+
+        it('keeps a range on a relation column in one subquery', function () {
+            runQuery({$or: [{'tags.created_at': {$gte: '2015-01-01', $lte: '2015-06-01'}}, {featured: true}]})
+                .should.eql('select * from `posts` where ((`posts`.`id` in (select `posts_tags`.`post_id` from `posts_tags` inner join `tags` on `tags`.`id` = `posts_tags`.`tag_id` where `tags`.`created_at` >= \'2015-01-01\' and `tags`.`created_at` <= \'2015-06-01\')) or `posts`.`featured` = true)');
+        });
+
+        it('keeps a range on a join table column in one membership subquery', function () {
+            runQuery({$or: [{'posts_tags.sort_order': {$gte: 2, $lte: 4}}, {featured: true}]})
+                .should.eql('select * from `posts` where ((`posts`.`id` in (select `posts_tags`.`post_id` from `posts_tags` inner join `tags` on `tags`.`id` = `posts_tags`.`tag_id` where `posts_tags`.`sort_order` >= 2 and `posts_tags`.`sort_order` <= 4)) or `posts`.`featured` = true)');
+        });
+
+        it('ANDs a join table key with the other keys of its condition', function () {
+            runQuery({$or: [{'posts_tags.sort_order': 0, featured: true}, {id: 1}]})
+                .should.eql('select * from `posts` where ((`posts`.`featured` = true and `posts`.`id` in (select `posts_tags`.`post_id` from `posts_tags` inner join `tags` on `tags`.`id` = `posts_tags`.`tag_id` where `posts_tags`.`sort_order` = 0)) or `posts`.`id` = 1)');
+        });
+
+        it('filters the join of a relation key in the same condition', function () {
+            runQuery({$or: [{'posts_tags.sort_order': 0, 'tags.slug': 'animal'}, {id: 1}]})
+                .should.eql('select * from `posts` where ((`posts`.`id` in (select `posts_tags`.`post_id` from `posts_tags` inner join `tags` on `tags`.`id` = `posts_tags`.`tag_id` and `posts_tags`.`sort_order` = 0 where `tags`.`slug` = \'animal\')) or `posts`.`id` = 1)');
+        });
+    });
+
+    describe('empty $or', function () {
+        it('throws on an empty list or an empty condition, while building', function () {
+            const error = '$or needs one or more conditions, and each condition needs at least one statement';
+
+            [
+                {$or: []},
+                {$or: [{}, {id: 1}]},
+                {$or: [{status: {}}, {id: 1}]},
+                {$or: [{id: 1}, {$and: []}]},
+                {$and: [{featured: true}, {$or: [{id: 1}, {$or: []}]}]}
+            ].forEach((filter) => {
+                (() => buildQuery(filter)).should.throw(error);
+            });
+        });
+    });
 });
 
 describe('Relations', function () {
@@ -521,9 +586,9 @@ describe('Relations', function () {
             .should.eql('select * from `posts` where `posts`.`id` not in (select `posts_tags`.`post_id` from `posts_tags` inner join `tags` on `tags`.`id` = `posts_tags`.`tag_id` where `tags`.`slug` in (\'fred\'))');
     });
 
-    // This case doesn't work
-    it.skip('should be able to perform a query on a many-to-many join table alone', function () {
-        runQuery({'posts_tags.sort_order': 0});
+    it('should be able to perform a query on a many-to-many join table alone', function () {
+        runQuery({'posts_tags.sort_order': 0})
+            .should.eql('select * from `posts` where `posts`.`id` in (select `posts_tags`.`post_id` from `posts_tags` inner join `tags` on `tags`.`id` = `posts_tags`.`tag_id` where `posts_tags`.`sort_order` = 0)');
     });
 
     it('should be able to perform a query on a many-to-many join table and its relation', function () {
