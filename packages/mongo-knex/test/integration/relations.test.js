@@ -2128,6 +2128,32 @@ describe('Relations', function () {
         });
 
         describe('AND $and', function () {
+            it('NOT IN an empty list matches every count beside another condition', function () {
+                const mongoJSON = {
+                    $and: [
+                        {
+                            tag_count: {
+                                $nin: []
+                            }
+                        },
+                        {
+                            tag_count: {
+                                $gt: 1
+                            }
+                        }
+                    ]
+                };
+
+                const query = makeQuery(mongoJSON);
+
+                return query
+                    .select()
+                    .then((result) => {
+                        result.should.be.an.Array().with.lengthOf(2);
+                        result.should.matchIds([4, 6]);
+                    });
+            });
+
             it('range conditions on the same aggregate combine in one subquery', function () {
                 const mongoJSON = {
                     $and: [
@@ -2359,6 +2385,30 @@ describe('Relations', function () {
         });
 
         describe('OR $or', function () {
+            it('IN an empty list matches no count beside a condition that matches zero', function () {
+                const mongoJSON = {
+                    $or: [
+                        {
+                            tag_count: {
+                                $in: []
+                            }
+                        },
+                        {
+                            tag_count: 0
+                        }
+                    ]
+                };
+
+                const query = makeQuery(mongoJSON);
+
+                return query
+                    .select()
+                    .then((result) => {
+                        result.should.be.an.Array().with.lengthOf(1);
+                        result.should.matchIds([7]);
+                    });
+            });
+
             it('zero count or high count', function () {
                 const mongoJSON = {
                     $or: [

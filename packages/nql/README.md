@@ -37,6 +37,17 @@ If the same expression would be applied to Knex [QueryBuilder](https://knexjs.or
 where (`posts`.`featured` = true and `posts`.`slug` in ('photo', 'video'))
 ```
 
+## Lists
+A list of values in square brackets matches any of them, a minus before the brackets matches none of them, and a plus between the values matches all of them:
+
+```
+tag:[news,photo]
+tag:-[news,photo]
+tag:[news+photo]
+```
+
+A list can be empty. `tag:[]` parses to `{tag: {$in: []}}` and matches nothing, and `tag:-[]` parses to `{tag: {$nin: []}}` and matches everything, including rows with no tag at all. A filter built from a list that turns out empty, such as `tags:[{{post.tags}}]+id:-{{post.id}}` on a post with no tags, matches nothing rather than failing. Whitespace between the brackets is ignored, so `tag:[ ]` is the same empty list. A key with no value, as in `tag:`, is still an error, and so is a separator with a value missing beside it, as in `tag:[news,]`.
+
 ## Negating a group
 A minus before a value negates that value, as in `status:-free`. A minus directly before brackets negates the whole group, so the filter matches everything the group doesn't. Subscribers to the weekly newsletter who aren't paid members labelled VIP are:
 
