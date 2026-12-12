@@ -9,7 +9,7 @@ overrides:
   underscore: 1.13.8
   # These parents use the public glob/matching APIs supported by the patched majors.
   'glob@13': 14.0.6
-  'minimatch@>=10 <11.0.10': 11.0.10
+  'minimatch@>=10 <11.0.10': 11.0.12
   # flat-cache 3 calls rimraf.sync with glob disabled, which rimraf 6 still supports.
   'rimraf@3': 6.1.4
 
