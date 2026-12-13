@@ -287,8 +287,8 @@ importers:
         specifier: 4.18.1
         version: 4.18.1
       mingo:
-        specifier: 2.5.3
-        version: 2.5.3
+        specifier: 7.2.8
+        version: 7.2.8
     devDependencies:
       better-sqlite3:
         specifier: 13.2.0
@@ -1917,8 +1917,8 @@ packages:
     resolution: {integrity: sha512-OqbOk5oEQeAZ8WXWydlu9HJjz9WVdEIvamMCcXmuqUYjTknH/sqsWvhQ3vgwKFRR1HpjvNBKQ37nbJgYzGqGcg==}
     engines: {node: '>=6'}
 
-  mingo@2.5.3:
-    resolution: {integrity: sha512-Wb98QEQ/DaT+xPQFAX08mzM/Zz2eW1UIpKH132gXglakl2SKYBCQFzeiFygS/Hgzc9j9MDDjgouB9W7BMaLyaQ==}
+  mingo@7.2.8:
+    resolution: {integrity: sha512-b17UoITSl4aT6/6EYHFwX4V3ljbWaEwb2hg7cWFQSZn2oW/V/eJCzmZUKbWZsSEMoxKfa/r/Q5x7nZE9L59iQA==}
 
   minimatch@11.0.10:
     resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
@@ -4135,7 +4135,7 @@ snapshots:
 
   mimic-fn@2.1.0: {}
 
-  mingo@2.5.3: {}
+  mingo@7.2.8: {}
 
   minimatch@11.0.10:
     dependencies:
