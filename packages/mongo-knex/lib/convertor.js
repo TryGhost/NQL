@@ -73,6 +73,16 @@ const hasEmptyCondition = (condition) => {
     });
 };
 
+// hasEmptyCondition for one level only, so a nested group reports its own error
+const isEmptyStatement = condition => !_.isPlainObject(condition) || _.isEmpty(condition)
+    || _.some(condition, (value, key) => (isLogicOp(key) ? _.castArray(value).length === 0 : _.isPlainObject(value) && _.isEmpty(value)));
+
+// Several keys, or several operators on one key, are an implicit $and
+const hasImplicitAnd = statement => _.isPlainObject(statement) && (
+    _.size(statement) > 1
+    || _.some(statement, value => _.isPlainObject(value) && _.filter(_.keys(value), isOp).length > 1)
+);
+
 // Aggregate values must be numeric: the inversion decision below evaluates the predicate
 // at 0 in JS, so a value the database would coerce differently (null, '', '2abc') must be
 // rejected up front or the two evaluations can disagree. Arrays are only meaningful for
@@ -98,6 +108,23 @@ const unsupportedComparisonError = (key, op) => new Error(`Unsupported operator 
 
 //eslint-disable-next-line ghost/ghost-custom/no-native-error
 const negatedGroupError = () => new Error('$nor needs a list of one or more conditions, and each condition needs at least one statement');
+
+// Tables a relation's subquery selects from, so a join table filter can restrict them
+const subqueryTables = (config) => {
+    if (!config) {
+        return [];
+    }
+    if (config.type === 'aggregate') {
+        return [config.tableNameAs || config.tableName, ..._.map(config.joins, join => join.tableNameAs || join.tableName)];
+    }
+    return config.joinTable ? [config.joinTable] : [];
+};
+
+//eslint-disable-next-line ghost/ghost-custom/no-native-error
+const alternativeGroupError = () => new Error('$or needs one or more conditions, and each condition needs at least one statement');
+
+//eslint-disable-next-line ghost/ghost-custom/no-native-error
+const unsupportedOperatorError = op => new Error(`Unsupported operator "${op}"`);
 
 //eslint-disable-next-line ghost/ghost-custom/no-native-error
 const elemMatchRelationError = key => new Error(`$elemMatch can only be used on a relation, not "${key}"`);
@@ -374,9 +401,14 @@ class MongoToKnex {
         // joining table differently than we would with $or
         // e.g. for $or we can create a subquery or group that filter,
         //      for $and we have to include joining table filter in every group
-        const innerWhereStatements = (mode === '$and')
-            ? statements.filter(r => !(r.joinTable))
-            : statements;
+        // A join table filter that no other relation statement of the group joins
+        // becomes a relation statement itself, so it still restricts the rows
+        const ownStatements = statements.filter(r => !(r.joinTable));
+        const joinsTable = joinFilter => _.some(ownStatements, s => subqueryTables(s.config).includes(joinFilter.joinTable));
+        const joinFilterStatements = (mode === '$and')
+            ? statements.filter(r => r.joinTable && joinsTable(r))
+            : [];
+        const innerWhereStatements = _.difference(statements, joinFilterStatements);
 
         _.each(innerWhereStatements, (statement, idx) => {
             /**
@@ -449,8 +481,6 @@ class MongoToKnex {
         // NOTE: filters applied on join level have to be included when they are
         // a part of $and  group
         if (mode === '$and') {
-            const joinFilterStatements = statements.filter(r => (r.joinTable));
-
             _.each(Object.keys(group), (key) => {
                 group[key].joinFilterStatements = joinFilterStatements;
             });
@@ -725,8 +755,7 @@ class MongoToKnex {
         //       subquery's join chain can restrict the aggregated rows, the others
         //       reference tables that are never joined here and are handled by their
         //       own relation's subquery
-        const subqueryTables = [baseTable, ..._.map(config.joins, join => join.tableNameAs || join.tableName)];
-        const applicableJoinFilters = _.filter(joinFilterStatements, joinFilter => subqueryTables.includes(joinFilter.joinTable));
+        const applicableJoinFilters = _.filter(joinFilterStatements, joinFilter => subqueryTables(config).includes(joinFilter.joinTable));
 
         // CASE: WHERE resource.id (IN | NOT IN) (SELECT ... GROUP BY ... HAVING ...)
         qb[whereType](`${this.tableName}.id`, comp, function () {
@@ -971,7 +1000,14 @@ class MongoToKnex {
 
         qb[whereType]((_qb) => {
             if (_.isArray(sub)) {
-                sub.forEach(statement => this.buildQuery(_qb, mode, statement, true));
+                sub.forEach((statement) => {
+                    // Keys and operators of one $or condition are ANDed, as in Mongo
+                    if (mode === '$or' && hasImplicitAnd(statement)) {
+                        this.buildWhereGroup(_qb, mode, '$and', statement);
+                    } else {
+                        this.buildQuery(_qb, mode, statement, true);
+                    }
+                });
             } else if (_.isObject(sub)) {
                 this.buildQuery(_qb, mode, sub, true);
             }
@@ -1104,7 +1140,12 @@ class MongoToKnex {
                 return;
             }
 
-            if (isOp(key) || !_.isPlainObject(value)) {
+            // An operator in place of a field, such as `$not` or `$where`, would be read as a column
+            if (isOp(key)) {
+                throw unsupportedOperatorError(key);
+            }
+
+            if (!_.isPlainObject(value)) {
                 return;
             }
 
@@ -1122,9 +1163,12 @@ class MongoToKnex {
      * an empty object of operators. knex drops an empty condition, so
      * `{$nor: [{}, {id: 1}]}` would match every row except id 1, when an empty condition
      * matches every row and the $nor should match none. Mongo rejects an empty list too.
+     * An $or list is held to the same rule: an empty one would add no condition and match
+     * every row, and an empty condition in one would be dropped instead of matching every
+     * row.
      * A pre-pass for the same reason as validateAggregateStatements.
      */
-    validateNegatedGroups(sub) {
+    validateGroups(sub) {
         if (!_.isPlainObject(sub)) {
             return;
         }
@@ -1134,8 +1178,12 @@ class MongoToKnex {
                 throw negatedGroupError();
             }
 
+            if (key === '$or' && _.isArray(value) && (value.length === 0 || _.some(value, isEmptyStatement))) {
+                throw alternativeGroupError();
+            }
+
             if (isLogicOp(key)) {
-                _.castArray(value).forEach(group => this.validateNegatedGroups(group));
+                _.castArray(value).forEach(group => this.validateGroups(group));
             }
         });
     }
@@ -1219,10 +1267,10 @@ class MongoToKnex {
             debugExtended(`(processJSON) ${stringify(mongoJSON)}`);
         }
 
-        // The $nor pass runs first so that a malformed $nor is reported as such, not by a
-        // pass that checks what it holds. The aggregate and $elemMatch passes name the
+        // The group pass runs first so that a malformed $nor or $or is reported as such, not
+        // by a pass that checks what it holds. The aggregate and $elemMatch passes name the
         // relation and what it supports, so they run before the general operator check
-        this.validateNegatedGroups(mongoJSON);
+        this.validateGroups(mongoJSON);
         this.validateAggregateStatements(mongoJSON);
         this.validateElemMatchStatements(mongoJSON);
         this.validateComparisonOperators(mongoJSON);

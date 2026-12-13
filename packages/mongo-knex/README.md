@@ -15,6 +15,14 @@
 - `NODE_ENV=testing-mysql pnpm test`
   - Manual database creation is currently required.
 
+## Alternative groups
+
+`{$or: [condition, …]}` matches the rows that any of the conditions match, as in
+Mongo. The keys of one condition are ANDed, and so are several operators on one
+key: `{$or: [{id: {$gte: 2, $lte: 4}}, {featured: true}]}` matches ids 2 to 4 and
+every featured row. An empty list, or a condition with no statement in it, throws:
+it would otherwise add no condition, or drop one, and change the result.
+
 ## Negated groups
 
 `{$nor: [condition, …]}` matches exactly the rows that none of the conditions
