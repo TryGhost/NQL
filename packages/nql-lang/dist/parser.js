@@ -72,12 +72,12 @@
   }
 */
 var parser = (function(){
-var o=function(k,v,o,l){for(o=o||{},l=k.length;l--;o[k[l]]=v);return o},$V0=[1,5],$V1=[1,6],$V2=[1,8],$V3=[1,9],$V4=[1,6,10],$V5=[1,10],$V6=[1,6,8,10],$V7=[1,26],$V8=[1,27],$V9=[1,28],$Va=[1,29],$Vb=[1,30],$Vc=[1,31],$Vd=[1,32],$Ve=[1,19],$Vf=[1,20],$Vg=[1,21],$Vh=[22,23,24,25,26,30,31],$Vi=[1,6,8,10,18],$Vj=[1,53],$Vk=[6,18],$Vl=[2,18],$Vm=[8,18];
+var o=function(k,v,o,l){for(o=o||{},l=k.length;l--;o[k[l]]=v);return o},$V0=[1,5],$V1=[1,6],$V2=[1,8],$V3=[1,9],$V4=[1,6,10],$V5=[1,10],$V6=[1,6,8,10],$V7=[1,26],$V8=[1,27],$V9=[1,28],$Va=[1,29],$Vb=[1,30],$Vc=[1,31],$Vd=[1,32],$Ve=[1,19],$Vf=[1,20],$Vg=[1,21],$Vh=[22,23,24,25,26,30,31],$Vi=[1,6,8,10,17],$Vj=[1,55],$Vk=[6,17],$Vl=[2,20],$Vm=[8,17];
 var parser = {trace: function trace () { },
 yy: {},
-symbols_: {"error":2,"expressions":3,"expression":4,"andCondition":5,"OR":6,"filterExpr":7,"AND":8,"LPAREN":9,"RPAREN":10,"NOT":11,"propExpr":12,"valueExpr":13,"PROP":14,"REGEXPOP":15,"LBRACKET":16,"inExpr":17,"RBRACKET":18,"allExpr":19,"OP":20,"VALUE":21,"NULL":22,"TRUE":23,"FALSE":24,"NUMBER":25,"NOW":26,"DATEOP":27,"AMOUNT":28,"INTERVAL":29,"LITERAL":30,"STRING":31,"ADD":32,"SUB":33,"CONTAINS":34,"STARTSWITH":35,"ENDSWITH":36,"GT":37,"LT":38,"GTE":39,"LTE":40,"$accept":0,"$end":1},
-terminals_: {2:"error",6:"OR",8:"AND",9:"LPAREN",10:"RPAREN",11:"NOT",14:"PROP",16:"LBRACKET",18:"RBRACKET",22:"NULL",23:"TRUE",24:"FALSE",25:"NUMBER",26:"NOW",28:"AMOUNT",29:"INTERVAL",30:"LITERAL",31:"STRING",32:"ADD",33:"SUB",34:"CONTAINS",35:"STARTSWITH",36:"ENDSWITH",37:"GT",38:"LT",39:"GTE",40:"LTE"},
-productions_: [0,[3,1],[4,1],[4,3],[5,1],[5,3],[7,3],[7,4],[7,2],[12,1],[13,2],[13,1],[13,4],[13,3],[13,3],[13,2],[13,1],[17,3],[17,1],[19,3],[19,3],[21,1],[21,1],[21,1],[21,1],[21,4],[21,1],[21,1],[27,1],[27,1],[15,2],[15,2],[15,2],[20,1],[20,1],[20,1],[20,1],[20,1]],
+symbols_: {"error":2,"expressions":3,"expression":4,"andCondition":5,"OR":6,"filterExpr":7,"AND":8,"LPAREN":9,"RPAREN":10,"NOT":11,"propExpr":12,"valueExpr":13,"PROP":14,"REGEXPOP":15,"LBRACKET":16,"RBRACKET":17,"inExpr":18,"allExpr":19,"OP":20,"VALUE":21,"NULL":22,"TRUE":23,"FALSE":24,"NUMBER":25,"NOW":26,"DATEOP":27,"AMOUNT":28,"INTERVAL":29,"LITERAL":30,"STRING":31,"ADD":32,"SUB":33,"CONTAINS":34,"STARTSWITH":35,"ENDSWITH":36,"GT":37,"LT":38,"GTE":39,"LTE":40,"$accept":0,"$end":1},
+terminals_: {2:"error",6:"OR",8:"AND",9:"LPAREN",10:"RPAREN",11:"NOT",14:"PROP",16:"LBRACKET",17:"RBRACKET",22:"NULL",23:"TRUE",24:"FALSE",25:"NUMBER",26:"NOW",28:"AMOUNT",29:"INTERVAL",30:"LITERAL",31:"STRING",32:"ADD",33:"SUB",34:"CONTAINS",35:"STARTSWITH",36:"ENDSWITH",37:"GT",38:"LT",39:"GTE",40:"LTE"},
+productions_: [0,[3,1],[4,1],[4,3],[5,1],[5,3],[7,3],[7,4],[7,2],[12,1],[13,2],[13,1],[13,3],[13,2],[13,4],[13,3],[13,3],[13,2],[13,1],[18,3],[18,1],[19,3],[19,3],[21,1],[21,1],[21,1],[21,1],[21,4],[21,1],[21,1],[27,1],[27,1],[15,2],[15,2],[15,2],[20,1],[20,1],[20,1],[20,1],[20,1]],
 performAction: function anonymous(yytext, yyleng, yylineno, yy, yystate /* action[1] */, $$ /* vstack */, _$ /* lstack */, opt) {
 /* this == yyval */
 
@@ -130,84 +130,90 @@ case 11:
  this.$ = {$regex: $$[$0]}; 
 break;
 case 12:
- this.$ = {$nin: $$[$0-1]}; 
+ this.$ = {$nin: []}; 
 break;
 case 13:
- this.$ = {$in: $$[$0-1]}; 
+ this.$ = {$in: []}; 
 break;
 case 14:
- this.$ = {$all: $$[$0-1]}; 
+ this.$ = {$nin: $$[$0-1]}; 
 break;
 case 15:
- this.$ = {}; this.$[$$[$0-1]] = $$[$0]; 
+ this.$ = {$in: $$[$0-1]}; 
 break;
 case 16:
- this.$ = $$[$0]; 
+ this.$ = {$all: $$[$0-1]}; 
 break;
-case 17: case 19:
- this.$.push($$[$0]); 
+case 17:
+ this.$ = {}; this.$[$$[$0-1]] = $$[$0]; 
 break;
 case 18:
- this.$ = [$$[$0]]; 
+ this.$ = $$[$0]; 
+break;
+case 19: case 21:
+ this.$.push($$[$0]); 
 break;
 case 20:
- this.$ = [$$[$0-2], $$[$0]]; 
-break;
-case 21:
- this.$ = null 
+ this.$ = [$$[$0]]; 
 break;
 case 22:
- this.$ = true 
+ this.$ = [$$[$0-2], $$[$0]]; 
 break;
 case 23:
- this.$ = false 
+ this.$ = null 
 break;
 case 24:
- this.$ = yy.number(yytext); 
+ this.$ = true 
 break;
 case 25:
- this.$ = yy.relDateToAbsolute($$[$0-2], $$[$0-1], $$[$0]) 
+ this.$ = false 
 break;
 case 26:
- this.$ = yy.unescape($$[$0]); 
+ this.$ = yy.number(yytext); 
 break;
 case 27:
- $$[$0] = $$[$0].replace(/^'|'$/g, ''); this.$ = yy.unescape($$[$0]); 
+ this.$ = yy.relDateToAbsolute($$[$0-2], $$[$0-1], $$[$0]) 
 break;
 case 28:
- this.$ = "add"; 
+ this.$ = yy.unescape($$[$0]); 
 break;
 case 29:
- this.$ = "sub"; 
+ $$[$0] = $$[$0].replace(/^'|'$/g, ''); this.$ = yy.unescape($$[$0]); 
 break;
 case 30:
- $$[$0] = $$[$0].replace(/^'|'$/g, ''); $$[$0] = yy.unescape($$[$0]); this.$ = yy.stringToRegExp($$[$0]); 
+ this.$ = "add"; 
 break;
 case 31:
- $$[$0] = $$[$0].replace(/^'|'$/g, ''); $$[$0] = yy.unescape($$[$0]); this.$ = yy.stringToRegExp($$[$0], '^'); 
+ this.$ = "sub"; 
 break;
 case 32:
- $$[$0] = $$[$0].replace(/^'|'$/g, ''); $$[$0] = yy.unescape($$[$0]); this.$ = yy.stringToRegExp($$[$0], '$'); 
+ $$[$0] = $$[$0].replace(/^'|'$/g, ''); $$[$0] = yy.unescape($$[$0]); this.$ = yy.stringToRegExp($$[$0]); 
 break;
 case 33:
- this.$ = "$ne"; 
+ $$[$0] = $$[$0].replace(/^'|'$/g, ''); $$[$0] = yy.unescape($$[$0]); this.$ = yy.stringToRegExp($$[$0], '^'); 
 break;
 case 34:
- this.$ = "$gt"; 
+ $$[$0] = $$[$0].replace(/^'|'$/g, ''); $$[$0] = yy.unescape($$[$0]); this.$ = yy.stringToRegExp($$[$0], '$'); 
 break;
 case 35:
- this.$ = "$lt"; 
+ this.$ = "$ne"; 
 break;
 case 36:
- this.$ = "$gte"; 
+ this.$ = "$gt"; 
 break;
 case 37:
+ this.$ = "$lt"; 
+break;
+case 38:
+ this.$ = "$gte"; 
+break;
+case 39:
  this.$ = "$lte"; 
 break;
 }
 },
-table: [{3:1,4:2,5:3,7:4,9:$V0,11:$V1,12:7,14:$V2},{1:[3]},{1:[2,1],6:$V3},o($V4,[2,2],{8:$V5}),o($V6,[2,4]),{4:11,5:3,7:4,9:$V0,11:$V1,12:7,14:$V2},{9:[1,12]},{11:[1,14],13:13,15:15,16:[1,16],20:17,21:18,22:$V7,23:$V8,24:$V9,25:$Va,26:$Vb,30:$Vc,31:$Vd,34:$Ve,35:$Vf,36:$Vg,37:[1,22],38:[1,23],39:[1,24],40:[1,25]},o([11,16,22,23,24,25,26,30,31,34,35,36,37,38,39,40],[2,9]),{5:33,7:4,9:$V0,11:$V1,12:7,14:$V2},{7:34,9:$V0,11:$V1,12:7,14:$V2},{6:$V3,10:[1,35]},{4:36,5:3,7:4,9:$V0,11:$V1,12:7,14:$V2},o($V6,[2,8]),o($Vh,[2,33],{15:37,16:[1,38],34:$Ve,35:$Vf,36:$Vg}),o($V6,[2,11]),{17:39,19:40,21:41,22:$V7,23:$V8,24:$V9,25:$Va,26:$Vb,30:$Vc,31:$Vd},{21:42,22:$V7,23:$V8,24:$V9,25:$Va,26:$Vb,30:$Vc,31:$Vd},o($V6,[2,16]),{31:[1,43]},{31:[1,44]},{31:[1,45]},o($Vh,[2,34]),o($Vh,[2,35]),o($Vh,[2,36]),o($Vh,[2,37]),o($Vi,[2,21]),o($Vi,[2,22]),o($Vi,[2,23]),o($Vi,[2,24]),{27:46,32:[1,47],33:[1,48]},o($Vi,[2,26]),o($Vi,[2,27]),o($V4,[2,3],{8:$V5}),o($V6,[2,5]),o($V6,[2,6]),{6:$V3,10:[1,49]},o($V6,[2,10]),{17:50,21:51,22:$V7,23:$V8,24:$V9,25:$Va,26:$Vb,30:$Vc,31:$Vd},{6:$Vj,18:[1,52]},{8:[1,55],18:[1,54]},o($Vk,$Vl,{8:[1,56]}),o($V6,[2,15]),o($V6,[2,30]),o($V6,[2,31]),o($V6,[2,32]),{28:[1,57]},{28:[2,28]},{28:[2,29]},o($V6,[2,7]),{6:$Vj,18:[1,58]},o($Vk,$Vl),o($V6,[2,13]),{21:59,22:$V7,23:$V8,24:$V9,25:$Va,26:$Vb,30:$Vc,31:$Vd},o($V6,[2,14]),{21:60,22:$V7,23:$V8,24:$V9,25:$Va,26:$Vb,30:$Vc,31:$Vd},{21:61,22:$V7,23:$V8,24:$V9,25:$Va,26:$Vb,30:$Vc,31:$Vd},{29:[1,62]},o($V6,[2,12]),o($Vk,[2,17]),o($Vm,[2,19]),o($Vm,[2,20]),o($Vi,[2,25])],
-defaultActions: {47:[2,28],48:[2,29]},
+table: [{3:1,4:2,5:3,7:4,9:$V0,11:$V1,12:7,14:$V2},{1:[3]},{1:[2,1],6:$V3},o($V4,[2,2],{8:$V5}),o($V6,[2,4]),{4:11,5:3,7:4,9:$V0,11:$V1,12:7,14:$V2},{9:[1,12]},{11:[1,14],13:13,15:15,16:[1,16],20:17,21:18,22:$V7,23:$V8,24:$V9,25:$Va,26:$Vb,30:$Vc,31:$Vd,34:$Ve,35:$Vf,36:$Vg,37:[1,22],38:[1,23],39:[1,24],40:[1,25]},o([11,16,22,23,24,25,26,30,31,34,35,36,37,38,39,40],[2,9]),{5:33,7:4,9:$V0,11:$V1,12:7,14:$V2},{7:34,9:$V0,11:$V1,12:7,14:$V2},{6:$V3,10:[1,35]},{4:36,5:3,7:4,9:$V0,11:$V1,12:7,14:$V2},o($V6,[2,8]),o($Vh,[2,35],{15:37,16:[1,38],34:$Ve,35:$Vf,36:$Vg}),o($V6,[2,11]),{17:[1,39],18:40,19:41,21:42,22:$V7,23:$V8,24:$V9,25:$Va,26:$Vb,30:$Vc,31:$Vd},{21:43,22:$V7,23:$V8,24:$V9,25:$Va,26:$Vb,30:$Vc,31:$Vd},o($V6,[2,18]),{31:[1,44]},{31:[1,45]},{31:[1,46]},o($Vh,[2,36]),o($Vh,[2,37]),o($Vh,[2,38]),o($Vh,[2,39]),o($Vi,[2,23]),o($Vi,[2,24]),o($Vi,[2,25]),o($Vi,[2,26]),{27:47,32:[1,48],33:[1,49]},o($Vi,[2,28]),o($Vi,[2,29]),o($V4,[2,3],{8:$V5}),o($V6,[2,5]),o($V6,[2,6]),{6:$V3,10:[1,50]},o($V6,[2,10]),{17:[1,51],18:52,21:53,22:$V7,23:$V8,24:$V9,25:$Va,26:$Vb,30:$Vc,31:$Vd},o($V6,[2,13]),{6:$Vj,17:[1,54]},{8:[1,57],17:[1,56]},o($Vk,$Vl,{8:[1,58]}),o($V6,[2,17]),o($V6,[2,32]),o($V6,[2,33]),o($V6,[2,34]),{28:[1,59]},{28:[2,30]},{28:[2,31]},o($V6,[2,7]),o($V6,[2,12]),{6:$Vj,17:[1,60]},o($Vk,$Vl),o($V6,[2,15]),{21:61,22:$V7,23:$V8,24:$V9,25:$Va,26:$Vb,30:$Vc,31:$Vd},o($V6,[2,16]),{21:62,22:$V7,23:$V8,24:$V9,25:$Va,26:$Vb,30:$Vc,31:$Vd},{21:63,22:$V7,23:$V8,24:$V9,25:$Va,26:$Vb,30:$Vc,31:$Vd},{29:[1,64]},o($V6,[2,14]),o($Vk,[2,19]),o($Vm,[2,21]),o($Vm,[2,22]),o($Vi,[2,27])],
+defaultActions: {48:[2,30],49:[2,31]},
 parseError: function parseError (str, hash) {
     if (hash.recoverable) {
         this.trace(str);
@@ -707,7 +713,7 @@ case 5:return 25;
 break;
 case 6:return 16;
 break;
-case 7:return 18;
+case 7:return 17;
 break;
 case 8: this.pushState('reldate');
                                                             return 26; 

@@ -783,9 +783,9 @@ class MongoToKnex {
                 if (isStatementGroupOp(compOps[operator])) {
                     const statementValue = _.castArray(statement.value).map(Number);
 
-                    // CASE: IN () is invalid SQL and an empty set can never match
+                    // CASE: IN () and NOT IN () are invalid SQL, and no value is in an empty set
                     if (statementValue.length === 0) {
-                        innerQB[havingType]('1 = 0');
+                        innerQB[havingType](operator === '$in' ? '1 = 0' : '1 = 1');
                         return;
                     }
 

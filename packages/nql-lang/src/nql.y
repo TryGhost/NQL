@@ -57,6 +57,8 @@ propExpr
 valueExpr
     : NOT REGEXPOP { $$ = {$not: $2}; }
     | REGEXPOP { $$ = {$regex: $1}; }
+    | NOT LBRACKET RBRACKET { $$ = {$nin: []}; }
+    | LBRACKET RBRACKET { $$ = {$in: []}; }
     | NOT LBRACKET inExpr RBRACKET { $$ = {$nin: $3}; }
     | LBRACKET inExpr RBRACKET { $$ = {$in: $2}; }
     | LBRACKET allExpr RBRACKET { $$ = {$all: $2}; }
