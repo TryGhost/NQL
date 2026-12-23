@@ -11,7 +11,7 @@ overrides:
   'glob@13': 14.0.6
   'minimatch@>=10 <11.0.10': 11.0.10
   # flat-cache 3 calls rimraf.sync with glob disabled, which rimraf 6 still supports.
-  'rimraf@3': 6.1.4
+  'rimraf@3': 6.1.6
 
 minimumReleaseAge: 4320
 strictDepBuilds: true
