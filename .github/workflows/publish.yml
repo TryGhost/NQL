@@ -160,7 +160,7 @@ jobs:
         env:
           PUBLISH_PROJECTS: ${{ steps.pubs.outputs.projects }}
 
-      - uses: tryghost/actions/actions/slack-build@780d2d7407e9a5cbaa697d3ba903590ead68f65e # main
+      - uses: tryghost/actions/actions/slack-build@753d0e3115f3c8c8f24048f97cd1d1e2d9fb1575 # main
         if: failure()
         with:
           status: ${{ job.status }}
