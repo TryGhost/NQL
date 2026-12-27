@@ -103,6 +103,51 @@ describe('Parser', function () {
                 .should.eql({author: {$nin: ['Joe Bloggs', 'John O\'Nolan', 'Hello World']}});
         });
 
+        it('can parse IN and NOT IN with an empty list', function () {
+            parse('tags:[]').should.eql({tags: {$in: []}});
+            parse('tags:-[]').should.eql({tags: {$nin: []}});
+            parse('tags:[]+id:-123').should.eql({$and: [{tags: {$in: []}}, {id: {$ne: 123}}]});
+            parse('tags:-[],featured:true').should.eql({$or: [{tags: {$nin: []}}, {featured: true}]});
+            parse('-(tags:[])').should.eql({$nor: [{tags: {$in: []}}]});
+            parse('tag:[]', {aliases: {tag: 'tags.slug'}}).should.eql({'tags.slug': {$in: []}});
+        });
+
+        it('reads whitespace inside an empty list as an empty list', function () {
+            parse('tags:[ ]').should.eql({tags: {$in: []}});
+            parse('tags:-[ ]').should.eql({tags: {$nin: []}});
+            parse('tags:[\n\t]+id:-123').should.eql({$and: [{tags: {$in: []}}, {id: {$ne: 123}}]});
+        });
+
+        it('reads an empty list as a value, and still rejects a key with no value', function () {
+            parse('tag:[]+id:-123').should.eql({$and: [{tag: {$in: []}}, {id: {$ne: 123}}]});
+
+            ['tag:', 'tag:+id:-123', 'tag:-', 'tag:-+id:-123'].forEach(function (filter) {
+                (function () {
+                    parse(filter);
+                }).should.throw(parserError);
+            });
+        });
+
+        it('reads an empty list, and still rejects a separator with a value missing beside it', function () {
+            parse('tags:[]').should.eql({tags: {$in: []}});
+
+            ['tags:[,]', 'tags:[a,]', 'tags:[,a]', 'tags:-[,]', 'tags:[+]', 'tags:[a+]', 'tags:[+a]'].forEach(function (filter) {
+                (function () {
+                    parse(filter);
+                }).should.throw(parserError);
+            });
+        });
+
+        it('reads an empty list only where a list of values can stand', function () {
+            parse('tags:-[]').should.eql({tags: {$nin: []}});
+
+            ['tags:>[]', 'tags:<=[]', 'tags:~[]', 'tags:--[]', 'tags:[[]]', '-[]', '([])'].forEach(function (filter) {
+                (function () {
+                    parse(filter);
+                }).should.throw(parserError);
+            });
+        });
+
         it('can parse ALL OF with multiple values', function () {
             parse('count:[5+8+12]').should.eql({count: {$all: [5, 8, 12]}});
 
