@@ -38,11 +38,11 @@ const complementOps = {
 // SQL templates for the supported aggregate functions, ?? is bound to the configured column.
 // Only functions where "no related rows" is equivalent to an aggregate value of 0 are
 // supported - min/max/avg are NULL over no rows, which would break the zero-count inversion
-const aggregateFunctions = {
-    count: 'count(??)',
-    countDistinct: 'count(distinct ??)',
-    sum: 'sum(??)'
-};
+const aggregateFunctions = new Map([
+    ['count', 'count(??)'],
+    ['countDistinct', 'count(distinct ??)'],
+    ['sum', 'sum(??)']
+]);
 
 // We don't use a backslash as escpae character, because knex reescapes backslashes in binded parameters
 const likeEscapeCharacter = '*';
@@ -53,7 +53,7 @@ const isCompOp = key => isOp(key) && _.includes(_.keys(compOps), key);
 const isNegationOp = key => isOp(key) && _.includes(['$ne', '$nin'], key);
 const isRangeOp = key => isOp(key) && _.includes(['$gt', '$gte', '$lt', '$lte'], key);
 const isStatementGroupOp = key => _.includes([compOps.$in, compOps.$nin], key);
-const isAggregateCompOp = key => Boolean(complementOps[key]);
+const isAggregateCompOp = key => Object.hasOwn(complementOps, key);
 
 // Whether a condition holds no statement at some level, so the converter would build no SQL
 // for that part of it: an empty object, an empty group list, or a field with an empty
@@ -205,6 +205,38 @@ const processRegExp = ({source, ignoreCase}) => {
     return {source, ignoreCase};
 };
 
+// Copies the own properties of an object onto one that has no prototype, so reading an optional
+// property (e.g. a relation's tableNameAs) can never pick up an inherited value
+const ownProperties = source => Object.assign(Object.create(null), source);
+
+/**
+ * Collects the declared relations by name. A Map, because the names looked up in it come
+ * from the filter: `constructor.slug` must not resolve to an inherited property.
+ */
+const readRelations = (relations) => {
+    const declared = new Map();
+
+    _.forOwn(relations, (relation, name) => {
+        if (!relation) {
+            return;
+        }
+
+        const config = ownProperties(relation);
+
+        if (config.aggregate) {
+            config.aggregate = ownProperties(config.aggregate);
+        }
+
+        if (config.joins) {
+            config.joins = _.map(config.joins, ownProperties);
+        }
+
+        declared.set(name, config);
+    });
+
+    return declared;
+};
+
 class MongoToKnex {
     /**
      *
@@ -239,10 +271,10 @@ class MongoToKnex {
      */
     constructor(options = {}, config = {}) {
         this.tableName = options.tableName;
-        this.cte = config.cte;
-        this.config = {};
 
-        Object.assign(this.config, {relations: {}}, config);
+        const {cte, relations} = ownProperties(config);
+        this.cte = cte;
+        this.relations = readRelations(relations);
     }
 
     /**
@@ -285,7 +317,7 @@ class MongoToKnex {
             debug(tableName, columnName);
 
             const table = tableName;
-            let relation = this.config.relations[table];
+            let relation = this.relations.get(table);
 
             // CASE: aggregate relations compare a single computed value, there is no
             //       column to select - a dotted suffix is meaningless and only invites
@@ -296,7 +328,7 @@ class MongoToKnex {
 
             if (!relation) {
                 // CASE: you want to filter by a column on the join table
-                relation = _.find(this.config.relations, (_relation) => {
+                relation = [...this.relations.values()].find((_relation) => {
                     return _relation.joinTable === table;
                 });
 
@@ -310,7 +342,7 @@ class MongoToKnex {
                     };
                 }
 
-                return {
+                return ownProperties({
                     joinTable: relation.joinTable,
                     table: relation.tableName,
                     column: columnName,
@@ -318,32 +350,32 @@ class MongoToKnex {
                     value: value,
                     config: relation,
                     isRelation: true
-                };
+                });
             }
 
-            return {
+            return ownProperties({
                 table: tableName,
                 column: columnName,
                 operator: op,
                 value: value,
                 config: relation,
                 isRelation: true
-            };
+            });
         }
 
         // CASE: aggregate relations are queried by bare name (e.g. `tag_count:>1`),
         //       the relation config takes precedence over a parent table column of
         //       the same name
-        const aggregateRelation = this.config.relations[column];
+        const aggregateRelation = this.relations.get(column);
         if (aggregateRelation && aggregateRelation.type === 'aggregate') {
-            return {
+            return ownProperties({
                 table: column,
                 column: null,
                 operator: op,
                 value: value,
                 config: aggregateRelation,
                 isRelation: true
-            };
+            });
         }
 
         // CASE: fallback, status=draft -> posts.status=draft
@@ -359,16 +391,14 @@ class MongoToKnex {
      * We group the relations by a unique key.
      * Each grouping will create a sub query.
      *
-     * Returns a group structure of following format:
-     *  {
-     *      "groupKey": {
-     *          innerWhereStatements: [],
-     *          joinFilterStatements: []
-     *      }
+     * Returns a Map of following format:
+     *  "groupKey" => {
+     *      innerWhereStatements: [],
+     *      joinFilterStatements: []
      *  }
      */
     groupRelationStatements(statements, mode) {
-        const group = {};
+        const groups = new Map();
 
         // groups depend on the mode of grouping, if its and $and we need to treat a filter on
         // joining table differently than we would with $or
@@ -377,6 +407,20 @@ class MongoToKnex {
         const innerWhereStatements = (mode === '$and')
             ? statements.filter(r => !(r.joinTable))
             : statements;
+
+        // NOTE: filters applied on join level have to be included when they are
+        // a part of $and  group
+        const joinFilterStatements = (mode === '$and')
+            ? statements.filter(r => (r.joinTable))
+            : [];
+
+        const addToGroup = (key, statement) => {
+            if (!groups.has(key)) {
+                groups.set(key, {innerWhereStatements: [], joinFilterStatements});
+            }
+
+            groups.get(key).innerWhereStatements.push(statement);
+        };
 
         _.each(innerWhereStatements, (statement, idx) => {
             /**
@@ -398,19 +442,13 @@ class MongoToKnex {
             //       below never applies to them. This is the explicit same-row escape
             //       hatch: everything outside an $elemMatch keeps the default grouping.
             if (statement.elemMatchGroup !== undefined) {
-                const elemKey = `${statement.table}_elem_${statement.elemMatchGroup}`;
-
-                if (!group[elemKey]) {
-                    group[elemKey] = {innerWhereStatements: []};
-                }
-
-                group[elemKey].innerWhereStatements.push(statement);
+                addToGroup(`${statement.table}_elem_${statement.elemMatchGroup}`, statement);
                 return;
             }
 
             let shouldCreateSubGroup = !isAggregate && isNegationOp(statement.operator);
-            if (!shouldCreateSubGroup && !isAggregate && group[statement.table]) {
-                shouldCreateSubGroup = _.some(group[statement.table].innerWhereStatements, (innerStatement) => {
+            if (!shouldCreateSubGroup && !isAggregate && groups.has(statement.table)) {
+                shouldCreateSubGroup = _.some(groups.get(statement.table).innerWhereStatements, (innerStatement) => {
                     if (innerStatement.column !== statement.column) {
                         return false;
                     }
@@ -432,31 +470,16 @@ class MongoToKnex {
             if (shouldCreateSubGroup) {
                 groupKey = `${statement.table}_${idx})}`;
 
-                if (group[groupKey]) {
+                if (groups.has(groupKey)) {
                     //eslint-disable-next-line ghost/ghost-custom/no-native-error
                     throw new Error('Key collision detected');
                 }
             }
 
-            if (!group[groupKey]) {
-                group[groupKey] = {};
-                group[groupKey].innerWhereStatements = [];
-            }
-
-            group[groupKey].innerWhereStatements.push(statement);
+            addToGroup(groupKey, statement);
         });
 
-        // NOTE: filters applied on join level have to be included when they are
-        // a part of $and  group
-        if (mode === '$and') {
-            const joinFilterStatements = statements.filter(r => (r.joinTable));
-
-            _.each(Object.keys(group), (key) => {
-                group[key].joinFilterStatements = joinFilterStatements;
-            });
-        }
-
-        return group;
+        return groups;
     }
 
     /**
@@ -475,14 +498,12 @@ class MongoToKnex {
         const groupedRelations = this.groupRelationStatements(relations, mode);
 
         if (debugExtended.enabled) {
-            debugExtended(`(buildRelationQuery) grouped: ${stringify(groupedRelations)}`);
+            debugExtended(`(buildRelationQuery) grouped: ${stringify([...groupedRelations])}`);
         }
 
         // CASE: {tags: [where clause, where clause], tags_123: [where clause], authors: [where clause, where clause]}
-        _.each(Object.keys(groupedRelations), (key) => {
+        groupedRelations.forEach(({innerWhereStatements: statements, joinFilterStatements}, key) => {
             debug(`(buildRelationQuery) build relation for ${key}`);
-
-            const statements = groupedRelations[key].innerWhereStatements;
 
             // CASE: any statement for the same relation should contain the same config
             const reference = statements[0];
@@ -513,8 +534,6 @@ class MongoToKnex {
 
                     // CASE: WHERE resource.id (IN | NOT IN) (SELECT ...)
                     qb[whereType](`${this.tableName}.id`, comp, function () {
-                        const joinFilterStatements = groupedRelations[key].joinFilterStatements;
-
                         let innerJoinValue = reference.config.tableName;
                         let innerJoinOn = `${reference.config.tableName}.${reference.config.joinToForeign || 'id'}`;
 
@@ -602,8 +621,6 @@ class MongoToKnex {
 
                     const where = (reference.outerWhereType || reference.whereType) === 'orWhere' ? 'orWhere' : 'where';
                     qb[where](`${this.tableName}.id`, comp, function () {
-                        const joinFilterStatements = groupedRelations[key].joinFilterStatements;
-
                         let innerJoinValue = reference.config.tableName;
                         let innerJoinOn = `${reference.config.tableName}.${reference.config.joinFrom}`;
 
@@ -671,7 +688,7 @@ class MongoToKnex {
             } else if (reference.config.type === 'aggregate') {
                 // NOTE: operators and values were already validated by the
                 //       validateAggregateStatements pre-pass in processJSON
-                this.buildAggregateRelationQuery(qb, statements, reference, mode, groupedRelations[key].joinFilterStatements);
+                this.buildAggregateRelationQuery(qb, statements, reference, mode, joinFilterStatements);
             }
         });
     }
@@ -698,7 +715,7 @@ class MongoToKnex {
             throw new Error('Aggregate relations require an aggregate config with fn and column');
         }
 
-        const aggregateFunction = aggregateFunctions[config.aggregate.fn];
+        const aggregateFunction = aggregateFunctions.get(config.aggregate.fn);
 
         if (!aggregateFunction) {
             //eslint-disable-next-line ghost/ghost-custom/no-native-error
@@ -879,10 +896,10 @@ class MongoToKnex {
         // CASE: sub is an object, contains statements and operators
         //       (unknown operators on aggregate relations were already rejected by
         //       the validateAggregateStatements pre-pass in processJSON)
-        _.forIn(sub, (value, op) => {
+        _.forOwn(sub, (value, op) => {
             if (op === '$elemMatch') {
                 this.buildElemMatch(qb, mode, statement, value, group, false);
-            } else if (op === '$not' && _.isObject(value) && value.$elemMatch) {
+            } else if (op === '$not' && _.isObject(value) && Object.hasOwn(value, '$elemMatch')) {
                 // `{relation: {$not: {$elemMatch: {…}}}}` negates the single-row match:
                 // no related row satisfies all the conditions (parent.id NOT IN …).
                 this.buildElemMatch(qb, mode, statement, value.$elemMatch, group, true);
@@ -910,17 +927,17 @@ class MongoToKnex {
         // The relation, the non-empty-object shape, and the inner operators have already
         // been validated by validateElemMatchStatements during conversion, so this builds
         // from conditions it can trust.
-        const collector = {};
+        const collector = {relations: []};
         const elemMatchGroup = (this.elemMatchSeq = (this.elemMatchSeq || 0) + 1);
 
         // Inner conditions are always ANDed - a single row satisfies all of them - so
         // process them as an $and regardless of the mode the match itself sits in. Each
         // inner key names a column on the related row.
-        _.forIn(conditions, (conditionValue, conditionColumn) => {
+        _.forOwn(conditions, (conditionValue, conditionColumn) => {
             this.buildWhereClause(collector, '$and', `${relationName}.${conditionColumn}`, conditionValue, true);
         });
 
-        const statements = collector.relations || [];
+        const statements = collector.relations;
 
         statements.forEach((statement) => {
             statement.elemMatchGroup = elemMatchGroup;
@@ -1021,7 +1038,7 @@ class MongoToKnex {
             debugExtended(`(buildQuery) ${stringify(sub)}`);
         }
 
-        _.forIn(sub, (value, key) => {
+        _.forOwn(sub, (value, key) => {
             debug(`(buildQuery) key: ${key}`);
 
             if (key === '$nor') {
@@ -1052,7 +1069,7 @@ class MongoToKnex {
             return;
         }
 
-        _.forIn(sub, (value, key) => {
+        _.forOwn(sub, (value, key) => {
             if (isLogicOp(key)) {
                 _.castArray(value).forEach(group => this.validateAggregateStatements(group));
                 return;
@@ -1063,7 +1080,7 @@ class MongoToKnex {
             }
 
             const [relationName, columnName] = key.split('.');
-            const relation = this.config.relations[relationName];
+            const relation = this.relations.get(relationName);
 
             if (!relation || relation.type !== 'aggregate') {
                 return;
@@ -1078,7 +1095,7 @@ class MongoToKnex {
             // CASE: an atomic value (incl. arrays and regexes) is shorthand for $eq
             const statements = _.isPlainObject(value) ? value : {$eq: value};
 
-            _.forIn(statements, (statementValue, op) => {
+            _.forOwn(statements, (statementValue, op) => {
                 if (!isAggregateCompOp(op) || !isAggregateValue(op, statementValue)) {
                     throw aggregateOperatorError(relationName);
                 }
@@ -1098,7 +1115,7 @@ class MongoToKnex {
             return;
         }
 
-        _.forIn(sub, (value, key) => {
+        _.forOwn(sub, (value, key) => {
             if (isLogicOp(key)) {
                 _.castArray(value).forEach(group => this.validateComparisonOperators(group));
                 return;
@@ -1108,7 +1125,7 @@ class MongoToKnex {
                 return;
             }
 
-            _.forIn(value, (operatorValue, op) => {
+            _.forOwn(value, (operatorValue, op) => {
                 if (op !== '$elemMatch' && !isCompOp(op)) {
                     throw unsupportedComparisonError(key, op);
                 }
@@ -1129,7 +1146,7 @@ class MongoToKnex {
             return;
         }
 
-        _.forIn(sub, (value, key) => {
+        _.forOwn(sub, (value, key) => {
             if (key === '$nor' && !(_.isArray(value) && value.length > 0 && !_.some(value, hasEmptyCondition))) {
                 throw negatedGroupError();
             }
@@ -1149,7 +1166,7 @@ class MongoToKnex {
             return;
         }
 
-        _.forIn(sub, (value, key) => {
+        _.forOwn(sub, (value, key) => {
             if (isLogicOp(key)) {
                 _.castArray(value).forEach(group => this.validateElemMatchStatements(group));
                 return;
@@ -1159,9 +1176,14 @@ class MongoToKnex {
                 return;
             }
 
-            const conditions = value.$elemMatch !== undefined
-                ? value.$elemMatch
-                : (_.isPlainObject(value.$not) ? value.$not.$elemMatch : undefined);
+            const negated = Object.hasOwn(value, '$not') ? value.$not : undefined;
+            let conditions;
+
+            if (Object.hasOwn(value, '$elemMatch')) {
+                conditions = value.$elemMatch;
+            } else if (_.isObject(negated) && Object.hasOwn(negated, '$elemMatch')) {
+                conditions = negated.$elemMatch;
+            }
 
             if (conditions !== undefined) {
                 this.validateElemMatch(key, conditions);
@@ -1170,7 +1192,7 @@ class MongoToKnex {
     }
 
     validateElemMatch(relationName, conditions) {
-        if (!this.config.relations[relationName]) {
+        if (!this.relations.has(relationName)) {
             throw elemMatchRelationError(relationName);
         }
 
@@ -1180,7 +1202,7 @@ class MongoToKnex {
             throw elemMatchEmptyError(relationName);
         }
 
-        _.forIn(conditions, (conditionValue, conditionColumn) => {
+        _.forOwn(conditions, (conditionValue, conditionColumn) => {
             // A condition names a column, not an operator: a logical or nested operator in
             // the match body (e.g. $or, a nested $elemMatch) is a non-goal, not a column.
             if (isOp(conditionColumn)) {
@@ -1197,7 +1219,7 @@ class MongoToKnex {
             // so a typo'd operator is rejected rather than silently dropped — which would
             // leave fewer conditions in place and widen the single-row match.
             if (_.isPlainObject(conditionValue)) {
-                _.forIn(conditionValue, (operatorValue, op) => {
+                _.forOwn(conditionValue, (operatorValue, op) => {
                     if (!isCompOp(op)) {
                         throw elemMatchOperatorError(relationName, op);
                     }
