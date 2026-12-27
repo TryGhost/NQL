@@ -21,7 +21,7 @@ blockExoticSubdeps: true
 
 allowBuilds:
   # Nx works without its optional install-time setup.
-  'nx@24.1.0': false
+  nx: false
 
 # Disable implicit executable config discovery; shared policy stays declarative.
 pnpmfile: []
