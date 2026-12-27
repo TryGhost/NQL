@@ -276,7 +276,7 @@ importers:
   packages/nql:
     dependencies:
       '@tryghost/mongo-knex':
-        specifier: ^0.13.1
+        specifier: ^0.13.2
         version: link:../mongo-knex
       '@tryghost/mongo-utils':
         specifier: ^0.7.1
