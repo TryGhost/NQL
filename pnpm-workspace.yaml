@@ -12,6 +12,8 @@ overrides:
   'minimatch@>=10 <11.0.10': 11.0.10
   # flat-cache 3 calls rimraf.sync with glob disabled, which rimraf 6 still supports.
   'rimraf@3': 6.1.4
+  # Nx pins 7.8.5 exactly; 7.8.6 is the patch release the other parents already use.
+  'semver@>=7 <7.8.6': 7.8.6
 
 minimumReleaseAge: 4320
 strictDepBuilds: true
