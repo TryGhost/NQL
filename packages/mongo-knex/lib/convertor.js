@@ -1176,17 +1176,16 @@ class MongoToKnex {
                 return;
             }
 
-            const negated = Object.hasOwn(value, '$not') ? value.$not : undefined;
-            let conditions;
-
+            // CASE: checked by presence, so that a match with an undefined body is rejected
+            //       and not dropped from the query
             if (Object.hasOwn(value, '$elemMatch')) {
-                conditions = value.$elemMatch;
-            } else if (_.isObject(negated) && Object.hasOwn(negated, '$elemMatch')) {
-                conditions = negated.$elemMatch;
+                this.validateElemMatch(key, value.$elemMatch);
             }
 
-            if (conditions !== undefined) {
-                this.validateElemMatch(key, conditions);
+            const negated = Object.hasOwn(value, '$not') ? value.$not : undefined;
+
+            if (_.isObject(negated) && Object.hasOwn(negated, '$elemMatch')) {
+                this.validateElemMatch(key, negated.$elemMatch);
             }
         });
     }

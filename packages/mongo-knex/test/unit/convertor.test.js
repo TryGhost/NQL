@@ -1003,6 +1003,19 @@ describe('$elemMatch (single related row)', function () {
         (() => buildQuery({tags: {$elemMatch: {$or: [{slug: 'a'}, {slug: 'b'}]}}})).should.throw(/does not support the operator/);
     });
 
+    // Without a body the match has no conditions to build, which would drop it from the
+    // query and widen the result to every parent.
+    it('throws on a match without a body', function () {
+        [undefined, null].forEach((body) => {
+            (() => buildQuery({tags: {$elemMatch: body}})).should.throw(/needs at least one condition/);
+            (() => buildQuery({tags: {$not: {$elemMatch: body}}})).should.throw(/needs at least one condition/);
+        });
+    });
+
+    it('validates a match and a negated match on the same relation', function () {
+        (() => buildQuery({tags: {$elemMatch: {slug: 'a'}, $not: {$elemMatch: {}}}})).should.throw(/needs at least one condition/);
+    });
+
     // A dotted key would be truncated to relation.column by processStatement, silently
     // comparing a different column, so it is rejected rather than run.
     it('throws on a dotted column inside the match', function () {
